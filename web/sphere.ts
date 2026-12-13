@@ -156,6 +156,35 @@ export class Sphere {
   private gl: GlBatch | null | undefined;
   /** The triangles of one batch (kept from frame to frame). */
   private tris = new Tris();
+  /**
+   * A 2D canvas of its own, stacked under the WebGL one, made at the first loss of the WebGL context.
+   * Why: a canvas with a WebGL context cannot also give a 2D one, and a lost context draws nothing until the GPU
+   * process gives it back. The sphere keeps turning on this canvas meanwhile (GPU audit 3.5, XTM#114).
+   */
+  private back: HTMLCanvasElement | null = null;
+
+  /**
+   * Shows the 2D canvas under the WebGL one while the WebGL context is lost, and the WebGL one again when it is back.
+   * Why: see `back`. The WebGL canvas stays in the layout with opacity 0, so it keeps its size, its drags and its
+   * visibility watch; only its picture (and its own CSS face, which the 2D canvas also has) is hidden.
+   */
+  private lostChange(lost: boolean): void {
+    const cv = this.cv;
+    if (lost && !this.back) {
+      const b = document.createElement('canvas');
+      b.setAttribute('aria-hidden', 'true');
+      // The screen's CSS (visualizers.css) gives it the face, the border and 100 % of the box, as the WebGL canvas.
+      b.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
+      const box = cv.parentElement;
+      if (box && getComputedStyle(box).position === 'static') box.style.position = 'relative';
+      // Positioned, so it paints over the 2D canvas placed before it.
+      if (getComputedStyle(cv).position === 'static') cv.style.position = 'relative';
+      cv.before(b);
+      this.back = b;
+    }
+    if (this.back) this.back.style.display = lost ? '' : 'none';
+    cv.style.opacity = lost ? '0' : '';
+  }
 
   /** Reads the saved choices, connects the keys, the pop-out and the drags, and registers the draw. Why: mountVisualizers makes it once. */
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
@@ -292,13 +321,27 @@ export class Sphere {
     this.last = now;
     const c = theme(this.cv);
     // The first draw decides the kind of context for the life of the canvas: WebGL2 if it can, else 2D.
-    if (this.gl === undefined) this.gl = GlBatch.on(this.cv);
-    const gl = this.gl;
+    if (this.gl === undefined) {
+      this.gl = GlBatch.on(this.cv);
+      if (this.gl) this.gl.onLost = (lost) => this.lostChange(lost);
+    }
+    // While the WebGL context is lost, the existing 2D path draws on the canvas under it (lostChange).
+    const gl = this.gl && !this.gl.lost ? this.gl : null;
     let g: CanvasRenderingContext2D | null = null, w: number, h: number;
     if (gl) {
       const size = screenSize(this.cv);
       if (!size || !gl.begin(size[0], size[1])) return;
       [w, h] = size;
+    } else if (this.gl && this.back) {
+      // The size of the WebGL canvas's box (the 2D one is laid over it in the same box).
+      const size = screenSize(this.cv);
+      g = size && this.back.getContext('2d');
+      if (!size || !g) return;
+      [w, h] = size;
+      const b = this.back;
+      if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
+      g.globalAlpha = 1;
+      g.clearRect(0, 0, w, h);
     } else {
       const s = screen(this.cv, c);
       if (!s) return;
