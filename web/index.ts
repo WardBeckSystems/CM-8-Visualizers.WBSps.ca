@@ -1,9 +1,12 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * VISUALIZERS: the Scanalyzer suite's visualizers (stage 08_VISUALIZERS) as modules in the XTM's data tab, live on
- * what the XTM meters. VISUALIZER.Like.audio's viewers draw records a host hands them; here every record is a
- * moment of the input (analysis.ts). The model numbers go on from SCANALYZERS' CM-1 … CM-7 (CM = Code Module).
- * One file per module, its face and its drawing; what they share (the measures, the screen) in analysis.ts.
+ * VISUALIZERS: the visualizers of the Scanalyzer suite (stage 08_VISUALIZERS) as modules in the XTM's data tab. They
+ * show what the XTM meters, live.
+ *
+ * Why: the user asked for the visualizers live after the eye in the data tab. VISUALIZER.Like.audio's viewers draw
+ * records that a host gives them; here each record is a moment of the input (analysis.ts). The model numbers continue
+ * from SCANALYZERS' CM-1 … CM-7 (CM = Code Module). Each module has one file (its face and its drawing). The shared
+ * parts are in analysis.ts, fft.ts, speed.ts, screen.ts and view3d.ts. Used by: the XTM src/views/data-stream-view.ts.
  *
  *   CM-13 SPHERE       3 units  the spectrogram on a turning sphere; HOLD, DOTS / LINES / FACES, CLEAR, HEAT, EXAG (sphere.ts)
  *   CM-8  2D GRAPHS    2 units  a scatter of two measures, picked on its keys (graphs.ts)
@@ -19,15 +22,17 @@ import { FaceBall, faceBallFace } from './faceball';
 import { MultiVector, multiVectorFace } from './multivector';
 import { Examiner, examinerFace } from './examiner';
 
-/** The six modules' markup (docs/MODULE-CONTRACT.md), in rack order. */
+/** Gives the HTML of the six modules (docs/MODULE-CONTRACT.md), in rack order. Why: mountVisualizers puts them in the page. */
 function markup(): string {
   return [sphereFace(), graphsFace(), cloudFace(), faceBallFace(), multiVectorFace(), examinerFace()].join('');
 }
 
 /**
- * The keys hidden in the bottom screw (user, 2026-12-06: "all this shows up when you press the bottom screw"): a
- * module's key groups (SHOW / HEAT / EXAG / SPEED, ACROSS / UP / DEPTH …) are put away, the screen filling the face;
- * a press on the screw under the module's name brings them out, another puts them away (as the racks' RECEIVER).
+ * Adds a key in the bottom screw of each module that has key groups. A press shows the groups, and another press
+ * hides them (as on the racks' RECEIVER).
+ *
+ * Why: the user asked for it (user, 2026-12-06: "all this shows up when you press the bottom screw"). The key groups
+ * (SHOW / HEAT / EXAG / SPEED, ACROSS / UP / DEPTH …) are hidden, so the screen fills the face.
  */
 function settingsScrews(mods: HTMLElement[]): void {
   for (const m of mods) {
@@ -47,7 +52,7 @@ function settingsScrews(mods: HTMLElement[]): void {
   }
 }
 
-/** Build the six modules and put them after `after` (the data tab's eye). */
+/** Builds the six modules and puts them after `after` (the data tab's eye). Why: the data tab calls it once. */
 export function mountVisualizers(after: Element): HTMLElement[] {
   const t = document.createElement('template');
   t.innerHTML = markup();

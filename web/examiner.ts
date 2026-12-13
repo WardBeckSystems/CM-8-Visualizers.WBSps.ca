@@ -1,16 +1,21 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * CM-12 EXAMINER (VISUALIZER.Examiner, after the Scanalyzer Examiner's radial waveform and field table): a close
- * look at what is arriving. On the screen, the last second wrapped round a ring (drawRadialWaveform: each spoke
- * the loudest positive peak outward and the loudest negative inward of its slice, the write head at 3 o'clock
- * going clockwise). Below it, the raw block: its rate and length, peak, RMS, crest, DC offset, samples at full
- * scale, and the first sample as it lies in memory (32-bit float, little-endian bytes).
+ * CM-12 EXAMINER (VISUALIZER.Examiner, from the Scanalyzer Examiner's radial waveform and field table): a close look at
+ * the input.
+ *
+ * The screen shows the last second round a ring (drawRadialWaveform). Each spoke shows the loudest positive peak of its
+ * slice outward and the loudest negative peak inward. The write head is at 3 o'clock, and the ring goes clockwise.
+ * Below it, the raw block: its rate and length, peak, RMS, crest, DC offset, samples at full scale, and the first
+ * sample as it is in memory (32-bit float, little-endian bytes).
+ * Why: one file for each module. Used by: index.ts.
  */
 import { live, theme, screen, screenHtml } from './analysis';
 import { putText } from '../../src/modules/visible-loop';
 import { module } from '../../src/modules/wbs-module';
 
+/** The number of spokes on the ring. Why: one spoke for each degree. */
 const SPOKES = 360;
+/** The rows of the field table: id, label and tooltip. Why: the face and the table use the same list. */
 export const ROWS: { id: string; label: string; title: string }[] = [
   { id: 'fmt', label: 'FMT', title: 'The block: sample rate, samples in it, the format' },
   { id: 'peak', label: 'PEAK', title: 'The loudest sample of the block, dBFS' },
@@ -20,25 +25,29 @@ export const ROWS: { id: string; label: string; title: string }[] = [
   { id: 'clip', label: 'CLIP', title: 'Samples at or over full scale in the block' },
   { id: 'hex', label: 'HEX', title: 'The first sample as it lies in memory: 32-bit float, little-endian bytes' },
 ];
+/** Gives an amplitude in dB with one decimal, or '-inf'. Why: PEAK and RMS show dBFS. */
 const db = (v: number) => (v > 0 ? (20 * Math.log10(v)).toFixed(1) : '-inf');
 
-/** CM-12 EXAMINER's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+/** Gives the face of CM-12 EXAMINER (docs/MODULE-CONTRACT.md): its screen and its field table. Why: index.ts puts it in the rack. */
 export const examinerFace = (): string =>
   module({ model: 'CM-12', does: 'EXAMINER', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': 'examiner' },
     body: screenHtml('examiner') + `<div class="wbs-lines viz-fields">${ROWS.map((r) =>
       `<div class="wbs-line" title="${r.title}"><b>${r.label}</b><span data-viz-row="${r.id}"></span></div>`).join('')}</div>` });
 
+/** Draws CM-12 and fills its table. Why: one object for the module. */
 export class Examiner {
   private cells = new Map<string, HTMLElement>();
   private seen = -1;
   private bytes = new DataView(new ArrayBuffer(4));
 
+  /** Keeps the table cells and registers the draw. Why: mountVisualizers makes it once. */
   constructor(mod: HTMLElement, private cv: HTMLCanvasElement) {
     mod.querySelectorAll<HTMLElement>('[data-viz-row]').forEach((el) => this.cells.set(el.dataset.vizRow!, el));
     cv.title = 'The last second round a ring: each spoke the loudest peak out and in of its slice; the write head at 3 o’clock, clockwise';
     live.watch(cv, () => this.draw());
   }
 
+  /** Draws the ring of the last second and the write head, then updates the table. Why: the analysis loop calls it for each frame. */
   private draw(): void {
     const c = theme(this.cv);
     const s = screen(this.cv, c);
@@ -53,7 +62,7 @@ export class Examiner {
     g.strokeStyle = c.ink; g.lineWidth = Math.max(1, (2 * Math.PI * base) / SPOKES * 0.6);
     g.beginPath();
     for (let k = 0; k < SPOKES && !quiet; k++) {
-      // spoke k: the slice k back from the write head, oldest at 3 o'clock going clockwise to the newest
+      // Spoke k: slice k from the write head. The oldest is at 3 o'clock, and the ring goes clockwise to the newest.
       const from = (live.secAt + k * per) % cap;
       let hi = 0, lo = 0;
       for (let i = 0; i < per; i++) { const v = sec[(from + i) % cap]; if (v > hi) hi = v; if (v < lo) lo = v; }
@@ -62,13 +71,13 @@ export class Examiner {
       g.lineTo(cx + ca * (base + hi * reach), cy + sa * (base + hi * reach));
     }
     g.stroke();
-    // the write head
+    // The write head.
     g.strokeStyle = c.hot; g.lineWidth = Math.max(1.5, w / 200);
     g.beginPath(); g.moveTo(cx + base - reach, cy); g.lineTo(cx + base + reach, cy); g.stroke();
     this.table();
   }
 
-  /** the field table, once a block (the text is written only when it changes) */
+  /** Updates the field table once for each block (it writes a text only when it changes). Why: the values change only with a new block. */
   private table(): void {
     if (live.blocks === this.seen) return;
     this.seen = live.blocks;

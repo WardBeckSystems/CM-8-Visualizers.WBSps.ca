@@ -1,33 +1,41 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * CM-9 3D CLOUD (VISUALIZER.3D-PointCloud, after VISUALIZER.Like.audio's Cloud3D): the last ten seconds (SPEED, as CM-8) as a
- * cloud in a turning cube, a point a moment: across, up and in depth what the keys pick (user, 2026-12-05: "the cloud
- * needs to be able to pick the axis"; BRIGHT, LOUD, NOISY at first). Drag to turn it; let go and it turns slowly on
- * its own. The newest glows; the past fades and shrinks.
+ * CM-9 3D CLOUD (VISUALIZER.3D-PointCloud, from VISUALIZER.Like.audio's Cloud3D): the last ten seconds (SPEED, as on
+ * CM-8) as a cloud in a turning cube, one point for each moment.
+ *
+ * The keys pick the field of each axis: across, up and in depth (BRIGHT, LOUD, NOISY at the start). Drag to turn it.
+ * When released, it turns slowly by itself. The newest point glows. The past fades and gets smaller.
+ * Why: the user asked for it (user, 2026-12-05: "the cloud needs to be able to pick the axis"). Used by: index.ts.
  */
 import { live, theme, screen, view3, orbit, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
 import { X_FIELDS, Y_FIELDS } from './graphs';
 import { module } from '../../src/modules/wbs-module';
 
 export { X_FIELDS, Y_FIELDS };
+/** The fields of the DEPTH keys. Why: the third axis has its own list. */
 export const Z_FIELDS: Field[] = ['noisy', 'wide', 'flux', 'clarity'];
+/** The localStorage key of the picks. Why: the face opens with the last picks. */
 const KEY = 'xtm.viz.3d';
 
+/** The 12 edges of the cube, as pairs of corner indices. Why: the frame draws the cube. */
 const EDGES: [number, number][] = [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+/** The 8 corners of the cube (±1). Why: see EDGES. */
 const CORNERS = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
 
-/** CM-9 3D CLOUD's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+/** Gives the face of CM-9 3D CLOUD (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
 export const cloudFace = (): string =>
   module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
     groups: ([['x', 'ACROSS', X_FIELDS], ['y', 'UP', Y_FIELDS], ['z', 'DEPTH', Z_FIELDS]] as const).map(([a, title, fs]) =>
       ({ title: title as string, cols: 4, keys: fs.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-3d': `${a}:${f}` } as Record<string, string> })) })).concat(speedGroup()) });
 
+/** Draws CM-9 and handles its keys and its drag. Why: one object for the module. */
 export class Cloud {
   private o;
   private last = 0;
   private slow = 1;
   private ax: Record<'x' | 'y' | 'z', Field> = { x: 'bright', y: 'level', z: 'noisy' };
 
+  /** Reads the saved picks, connects the keys and the drag, and registers the draw. Why: mountVisualizers makes it once. */
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     this.o = orbit(cv);
     try {
@@ -49,6 +57,7 @@ export class Cloud {
     live.watch(cv, (now) => this.draw(now));
   }
 
+  /** Lights the picked keys and writes the canvas tooltip. Why: after each pick. */
   private keys(): void {
     this.mod.querySelectorAll<HTMLElement>('[data-viz-slow]').forEach((k) => {
       const on = Number(k.dataset.vizSlow) === this.slow;
@@ -65,6 +74,7 @@ export class Cloud {
     this.cv.title = `The last ${spanWords(this.slow)} as a cloud, a point a moment: across, ${FIELDS[x].title}; up, ${FIELDS[y].title}; in depth, ${FIELDS[z].title}. Drag to turn it`;
   }
 
+  /** Draws the cube, the axis labels and the points, the far points first. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
     this.o.tick(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
     this.last = now;

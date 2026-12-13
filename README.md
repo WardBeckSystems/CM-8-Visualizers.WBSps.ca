@@ -28,10 +28,6 @@ whatever the XTM meters (sound card, browser tab or an MXL flow from the TAP). T
 | **CM-11 5D VECTORS** | 2 | LOUD, BRIGHT, NOISY, FLUX and WIDE on five parallel axes, a line a moment, the last 3 s |
 | **CM-12 EXAMINER** | 2 | the last second round a ring (the Examiner's radial waveform: each spoke the peak out and in of its slice) and the raw block: rate, length, peak, RMS, crest, DC, samples at full scale, the first sample's bytes |
 
-One file per module in `web/`, its face and its drawing: `sphere.ts` (CM-13), `graphs.ts` (CM-8), `cloud.ts` (CM-9),
-`faceball.ts` (CM-10), `multivector.ts` (CM-11), `examiner.ts` (CM-12); what they share (the measures, the screen) in
-`analysis.ts`; `index.ts` puts them in the rack.
-
 The model numbers go on from SCANALYZERS' CM-1 … CM-7 (CM = Code Module, a software-only module). The screens wear
 the theme's lamp-lit meter face, like SCANALYZERS' windows (`--viz-*`: the default in `web/visualizers.css`, the
 other themes in the XTM's `css/themes/<theme>.css`).
@@ -42,6 +38,33 @@ loop run only while one of the modules is on screen.
 The source suite: `LikeDotAudio/APK.softapp.VISUALIZER.*` (private launcher places) and the public
 VISUALIZER.Like.audio and SCANALYZER.Like.audio (APK.audio, MIT), whose ideas are ported, not their code.
 
+## API
+
+The modules use no Tap API. They read the blocks that the XTM meters (`XtmAudioEngine.blockTaps`).
+
+## Files
+
+| File | Job |
+|---|---|
+| `web/index.ts` | Puts the six modules in the data tab, after the eye, with the key screw on each |
+| `web/analysis.ts` | The live analysis: the moments (24 each second), the long buffer of seconds, the fields |
+| `web/fft.ts` | The radix-2 FFT |
+| `web/speed.ts` | The SPEED keys: the speeds, their labels and the key group |
+| `web/screen.ts` | The screen of a module: the theme's colours, the canvas size, the screen's HTML |
+| `web/view3d.ts` | The 3D projection and the drag that turns a 3D view |
+| `web/sphere.ts` | CM-13 SPHERE |
+| `web/graphs.ts` | CM-8 2D GRAPHS |
+| `web/cloud.ts` | CM-9 3D CLOUD |
+| `web/faceball.ts` | CM-10 4D FACE BALL |
+| `web/multivector.ts` | CM-11 5D VECTORS |
+| `web/examiner.ts` | CM-12 EXAMINER |
+| `web/visualizers.css` | The styles and the default `--viz-*` colours |
+| `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
+
+SCANALYZERS also shows CM-10. It imports it through the XTM shell (`src/modules/faceball.ts`), not from this repo.
+
 Test procedure and link check: [TEST.md](TEST.md).
+
+## Licence
 
 Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca).

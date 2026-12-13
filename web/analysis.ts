@@ -1,39 +1,71 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The live records every visualizer draws. VISUALIZER.Like.audio's viewers draw records a host hands them (a
- * sample library, a row per sound); here a record is a moment of what the XTM meters (XtmAudioEngine.blockTaps:
- * sound card, browser tab or an MXL flow), 24 a second, ten seconds kept:
+ * The live records that each visualizer draws: the analysis of the input into moments.
  *
- *   level   loudness, RMS 0 … 1 over −60 … 0 dBFS      bright   spectral centroid, log 50 Hz … 12 kHz
- *   noisy   spectral flatness (0 a tone, 1 noise)      flux     how much the spectrum changed since the last
- *   wide    side over mid (0 mono, 1 all side)         zcr      zero crossings a sample (0 … 0.5, × 2)
- *   peaky   kurtosis of the samples, log (0 smooth … 1 spiky)
- *   pc / clarity   the loudest pitch class (0 = C) and its share of the 12 (how clearly tonal)
- *   bands   96 log-spaced band levels 30 Hz … 16 kHz, 0 … 1 over −96 … −12 dB (the spectrum)
+ * VISUALIZER.Like.audio's viewers draw records that a host gives them (a sample library, one row for each sound).
+ * Here a record is a moment of what the XTM meters (XtmAudioEngine.blockTaps: the sound card, a browser tab or an MXL
+ * flow), 24 each second. The fields of a moment:
+ * - level: the loudness, RMS 0 … 1 over −60 … 0 dBFS.
+ * - bright: the spectral centroid, log 50 Hz … 12 kHz.
+ * - noisy: the spectral flatness (0 a tone, 1 noise).
+ * - flux: how much the spectrum changed since the last moment.
+ * - wide: side over mid (0 mono, 1 all side).
+ * - zcr: the zero crossings for each sample (0 … 0.5, × 2).
+ * - peaky: the kurtosis of the samples, log (0 smooth … 1 spiky).
+ * - pc / clarity: the loudest pitch class (0 = C) and its share of the 12 (how clearly tonal).
+ * - bands: 96 log-spaced band levels, 30 Hz … 16 kHz, 0 … 1 over −96 … −12 dB (the spectrum).
  *
- * Lazy (XTM docs/DESIGN.md §6): the tap, the FFT and the frame loop run only while a visualizer is on screen;
- * one loop analyses once and then draws every visualizer that shows.
+ * Why: one analysis feeds all six modules, so the FFT runs once. It is lazy (XTM docs/DESIGN.md §6): the tap, the
+ * FFT and the frame loop run only while a visualizer is on the screen. One loop analyses once, then draws each
+ * visualizer that shows. Used by: each face file of this folder.
  */
 import { audio } from '../../src/audio/audio-engine';
 import { onShown, isShown, ShownFrames } from '../../src/modules/visible-loop';
+import { fft } from './fft';
+import { LONG } from './speed';
 
+// These items moved to their own files. The faces import them from here.
+export { fft } from './fft';
+export { LONG, SLOWS, SPHERE_SLOWS, slowLabel, spanWords, speedGroup } from './speed';
+export { type Ink, theme, screenHtml, screen } from './screen';
+export { view3, orbit } from './view3d';
+
+/** The length of the main FFT, in samples. Why: 23.4 Hz for each bin at 48 kHz is enough above BASS_HZ. */
 export const N = 2048;
-/** The bass gets twice the FFT (user, 2026-12-08: "2x the FFT … on the bass"): the bands under BASS_HZ come from a
- *  4096-point FFT of the same samples (11.7 Hz a bin at 48 kHz, not 23.4), the rest from the 2048 as before */
+/**
+ * The length of the bass FFT: two times N.
+ *
+ * Why: the user asked for it (user, 2026-12-08: "2x the FFT … on the bass"). The bands below BASS_HZ come from a
+ * 4096-point FFT of the same samples (11.7 Hz for each bin at 48 kHz, not 23.4). The other bands use the 2048 FFT.
+ */
 const BASS_N = 2 * N;
+/** The top of the bands that use the bass FFT, in Hz. Why: see BASS_N. */
 const BASS_HZ = 400;
+/** The number of spectrum bands. Why: CM-13 draws one point for each band on each meridian. */
 export const BANDS = 96;
+/** The moments in each second. Why: the faces calculate their spans from it. */
 export const HZ = 24;
-/** moments kept: 214 s, so CM-13 at 1/32 still goes all the way round (160 meridians × 32 = 213 s; under the
- *  five-minute history) and CM-8/9 at 1/4 show their 40 s */
+/**
+ * The number of moments kept: 214 s.
+ *
+ * Why: CM-13 at 1/32 must go fully round (160 meridians × 32 = 213 s, less than the five-minute history), and CM-8/9
+ * at 1/4 must show their 40 s.
+ */
 export const KEEP = HZ * 214;
-/** the moments most visualizers show: the last 10 s (CM-13 alone reaches further back) */
+/** The moments that most visualizers show: the last 10 s. Why: only CM-13 goes further back. */
 export const RECENT = HZ * 10;
-/** at most this many moments caught up in one frame (back from off screen) */
+/** The max. number of moments made in one frame (when a view comes back on the screen). Why: a long catch-up must not stop the page. */
 const CATCH_UP = HZ * 10;
+/** The range of the bands, in Hz. Why: the spectrum shows 30 Hz … 16 kHz. */
 const F_LO = 30, F_HI = 16000;
+/** The dB range of a band (0 … 1 over −96 … −12 dB). Why: the bands are normalized into 0 … 1. */
 const DB_LO = -96, DB_HI = -12;
 
+/**
+ * One moment of the input (see the file comment for the fields).
+ *
+ * t is the time in ms (performance.now). live is false when no audio came in the last 300 ms.
+ */
 export interface Moment {
   t: number;
   level: number; bright: number; noisy: number; flux: number; wide: number; zcr: number; peaky: number;
@@ -42,75 +74,50 @@ export interface Moment {
   live: boolean;
 }
 
-/** In-place radix-2 FFT (re, im of the same power-of-two length). */
-export function fft(re: Float32Array, im: Float32Array): void {
-  const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
-    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
-  }
-  for (let len = 2; len <= n; len <<= 1) {
-    const a = (-2 * Math.PI) / len, wr = Math.cos(a), wi = Math.sin(a);
-    for (let i = 0; i < n; i += len) {
-      let cr = 1, ci = 0;
-      for (let k = 0; k < len / 2; k++) {
-        const p = i + k, q = p + len / 2;
-        const tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
-        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
-        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
-      }
-    }
-  }
-}
 
-/** SPEED, on CM-8, CM-9 and CM-13 (user, 2026-12-06: "high speed LONG TERM CAPTURE AND 1/360 SPEED", "ditto this
- *  histogram"): how many times slower than FULL; ×4 and ×2 faster, 1/2 and 1/4 slower, all of the moments; LONG is a
- *  second a moment, out of live.seconds (a second a degree on the sphere, a point a second on the graphs) */
-export const LONG = 360;
-export const SLOWS = [0.25, 0.5, 1, 2, 4, LONG];
-/** CM-13's own: 1/16 and 1/32 too (user, 2026-12-08: "I would like it to be 1/16 and 1/32 speed") */
-export const SPHERE_SLOWS = [0.25, 0.5, 1, 2, 4, 16, 32, LONG];
-export const slowLabel = (x: number) => (x < 1 ? `\u00d7${1 / x}` : x === 1 ? 'FULL' : `1/${x}`);
-/** How long a scatter of `slow` reaches back, in words */
-export const spanWords = (slow: number) => (slow === LONG ? 'five minutes, a point a second' : `${Math.round(10 * slow * 10) / 10} s`);
-/** The SPEED keys of a scatter (CM-8, CM-9): `data-viz-slow` */
-export const speedGroup = () => ({ title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((x) => ({ label: slowLabel(x),
-  title: x === LONG ? 'Long term: a point a second (its mean), the last five minutes' : `The last ${spanWords(x)}`, attrs: { 'data-viz-slow': String(x) } as Record<string, string> })) });
-/** the long buffer: a moment a second, none older than five minutes (five-minute history) */
+/** The length of one moment of the long buffer, in ms (one second). Why: SPEED 1/360 shows one point for each second. */
 export const SEC_MS = 1000;
+/** The max. age of the long buffer, in ms. Why: no analyzer keeps more than five minutes (five-minute history). */
 const LONG_KEEP_MS = 5 * 60 * 1000;
-/** The moments a scatter of `slow` shows, oldest first: FULL the last 10 s, ×2 5 s … 1/4 40 s; LONG the seconds */
+/** Gives the moments that a scatter at the speed `slow` shows, the oldest first: FULL the last 10 s, ×2 5 s … 1/4 40 s, LONG the seconds. Why: CM-8 and CM-9 draw them. */
 export const span = (slow: number): Moment[] => {
   if (slow === LONG) return live.filling ? [...live.seconds, live.filling] : live.seconds;
   const ms = live.moments, n = Math.round(RECENT * slow);
   return ms.length > n ? ms.slice(ms.length - n) : ms;
 };
 
+/** Keeps v in 0 … 1. Why: each field of a moment is 0 … 1. */
 const clamp01 = (v: number) => (v > 1 ? 1 : v > 0 ? v : 0);
+/** The draw function of one visualizer, called with the frame time. */
 type Draw = (now: number) => void;
 
+/**
+ * The live analysis: the sample rings, the moments, the long buffer and the frame loop.
+ *
+ * Why: the visualizers share one analysis. There is one object, `live`.
+ */
 class Live {
-  /** the last N samples of L and R; the last second of L+R for the Examiner's ring */
+  /** The last BASS_N samples of L and R. `second` holds the last second of L+R for the Examiner's ring. */
   readonly l = new Float32Array(BASS_N);
   readonly r = new Float32Array(BASS_N);
   at = 0;
   readonly second = new Float32Array(48000);
   secAt = 0;
   rate = 48000;
-  /** the last block as it came (the Examiner shows its bytes) */
+  /** The last block as it came (the Examiner shows its bytes). */
   block: Float32Array = new Float32Array(0);
   blocks = 0;
   pushedAt = 0;
-  /** the moments, oldest first; head counts every moment made */
+  /** The moments, the oldest first. `made` counts each moment made. */
   readonly moments: Moment[] = [];
   made = 0;
-  /** a fraction of the next moment due (smooth motion between moments) */
+  /** The part of the next moment that is due (for smooth motion between moments). */
   due = 0;
-  /** the long buffer (SPEED 1/360), oldest first: a moment a second, each band the second's loudest, the rest its
-   *  mean; `filling` the one filling. Folded at low priority (user: "the 1/360 can be delayed less priority"): once a
-   *  second, when the browser is idle */
+  /**
+   * The long buffer (SPEED 1/360), the oldest first: one moment for each second. Each band is the loudest of the
+   * second, and the other fields are its mean. `filling` is the moment that fills now. The fold has a low priority
+   * (user: "the 1/360 can be delayed less priority"): once each second, when the browser is idle.
+   */
   readonly seconds: Moment[] = [];
   filling: Moment | null = null;
   private folded = -Infinity;
@@ -125,7 +132,7 @@ class Live {
   private bre = new Float32Array(BASS_N);
   private bim = new Float32Array(BASS_N);
   private bhann = Float32Array.from({ length: BASS_N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (BASS_N - 1)));
-  /** per band: its bins in the bass FFT, or -1 (from the main one) */
+  /** For each band: its first bin in the bass FFT, or -1 (the band uses the main FFT). */
   private bassEdges: Int32Array | null = null;
   private edges: Int32Array | null = null;
   private edgesRate = 0;
@@ -134,7 +141,7 @@ class Live {
   private frames = new ShownFrames((now) => this.frame(now));
   private tap = (l: Float32Array, r: Float32Array, rate: number) => this.push(l, r, rate);
 
-  /** Draw `fn` each frame while `el` shows; the tap runs while any one does. */
+  /** Calls `fn` in each frame while `el` shows. The tap runs while one or more visualizers show. Why: each face registers here. */
   watch(el: Element, fn: Draw): void {
     this.draws.set(el, fn);
     this.frames.watch(el);
@@ -145,6 +152,7 @@ class Live {
     });
   }
 
+  /** Copies one block into the rings. Why: the engine's block tap calls it for each block. */
   private push(l: Float32Array, r: Float32Array, rate: number): void {
     this.rate = rate;
     let at = this.at, s = this.secAt;
@@ -159,6 +167,7 @@ class Live {
     this.pushedAt = performance.now();
   }
 
+  /** Makes the moments that are due, asks for the fold when the browser is idle, then draws each visualizer that shows. Why: the frame loop calls it. */
   private frame(now: number): void {
     if (!this.last) this.last = now;
     this.due = Math.min(this.due + ((now - this.last) / 1000) * HZ, CATCH_UP);
@@ -172,7 +181,7 @@ class Live {
     this.draws.forEach((fn, el) => { if (isShown(el)) fn(now); });
   }
 
-  /** the moments made since into seconds; a second closed goes on the buffer; older than five minutes dropped */
+  /** Adds the new moments into seconds. A full second goes on the long buffer. Seconds older than five minutes go. Why: the long buffer of SPEED 1/360. */
   private fold(now: number): void {
     const all = this.moments;
     let k = all.length - 1;
@@ -193,6 +202,7 @@ class Live {
     if (old) this.seconds.splice(0, old);
   }
 
+  /** Analyses the newest N samples into one moment (the FFTs, the bands and the fields). Why: frame calls it HZ times each second. */
   private moment(now: number): void {
     const { re, im, hann, l, r } = this;
     const live = now - this.pushedAt < 300;
@@ -228,7 +238,7 @@ class Live {
       const f = k * bin;
       if (f >= 55 && f <= 5000) chroma[((Math.round(12 * Math.log2(f / 440)) % 12) + 12 + 9) % 12] += p;
     }
-    // the bass FFT: all 4096 samples, for the bands under BASS_HZ
+    // The bass FFT: all 4096 samples, for the bands below BASS_HZ.
     const bb = this.bassEdges ??= Int32Array.from({ length: BANDS + 1 }, (_, b) => {
       const f = F_LO * Math.pow(F_HI / F_LO, b / BANDS);
       return f < BASS_HZ ? Math.max(1, Math.round(f / (this.rate / BASS_N))) : -1;
@@ -276,14 +286,17 @@ class Live {
   }
 }
 
-/** One analysis for all the visualizers. */
+/** The one analysis for all the visualizers. Why: the FFT runs once for all six modules. */
 export const live = new Live();
 
+/** The names of the 12 pitch classes, from C. Why: CM-10 names its pentagons with them. */
 export const PITCHES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
+/** The scalar fields of a moment. Why: the fold takes the mean of each. */
 const SCALARS = ['level', 'bright', 'noisy', 'flux', 'wide', 'zcr', 'peaky', 'clarity'] as const;
+/** The name of a scalar field of a moment. Why: the keys pick a field by this name. */
 export type Field = 'level' | 'bright' | 'noisy' | 'flux' | 'wide' | 'zcr' | 'peaky' | 'clarity';
-/** Each field's short name on a key or an axis, and what it means in its tooltip. */
+/** The short name of each field (on a key or an axis) and its meaning (in its tooltip). Why: the keys and the axes of each face use them. */
 export const FIELDS: Record<Field, { label: string; title: string }> = {
   level: { label: 'LOUD', title: 'Loudness: RMS, −60 … 0 dBFS' },
   bright: { label: 'BRIGHT', title: 'Brightness: the spectral centroid, 50 Hz … 12 kHz on a log scale' },
@@ -294,73 +307,3 @@ export const FIELDS: Record<Field, { label: string; title: string }> = {
   peaky: { label: 'PEAKY', title: 'Peakiness: the kurtosis of the samples, smooth (0) … spiky transients (1)' },
   clarity: { label: 'TONAL', title: 'Tonality: the loudest pitch class’s share of all twelve' },
 };
-
-/** The theme's screen colours (--viz-*: visualizers.css, and css/themes/<theme>.css), read again when the theme
- *  changes. bg is the face's middle, for what hides what is behind it. */
-export interface Ink { bg: string; ink: string; hot: string; grid: string; bezel: string; key: string }
-let ink: Ink | null = null;
-export function theme(el: Element): Ink {
-  const key = document.body.className;
-  if (ink?.key === key) return ink;
-  const cs = getComputedStyle(el);
-  const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
-  ink = { key, bg: v('--viz-screen', 'rgba(255, 255, 255, 0.04)'), ink: v('--viz-screen-ink', '#ffffff'), hot: v('--viz-screen-hot', '#ff4834'), grid: v('--viz-screen-grid', 'rgba(236, 230, 214, 0.2)'), bezel: v('--viz-bezel', '#0b0c0e') };
-  return ink;
-}
-
-/** Size a canvas to its box (device pixels, at most 2×) and hand back its context, cleared (the screen's face is
- *  the canvas's CSS background, visualizers.css). */
-const boxes = new WeakMap<Element, [number, number]>();
-let sizer: ResizeObserver | null = null;
-/** A canvas's CSS box, as a ResizeObserver last said (reading clientWidth in a frame forced a layout of the page,
- *  3 s in 10 with the console's other writes) */
-function box(cv: HTMLCanvasElement): [number, number] {
-  let b = boxes.get(cv);
-  if (b) return b;
-  sizer ??= new ResizeObserver((es) => es.forEach((e) => boxes.set(e.target, [e.contentRect.width, e.contentRect.height])));
-  sizer.observe(cv);
-  b = [0, 0];
-  boxes.set(cv, b);
-  return b;
-}
-
-/** A module's screen: the canvas `id` draws on, behind the meter glass. */
-export const screenHtml = (id: string) => `<div class="wbs-mod-meter viz-screen"><canvas data-viz="${id}" role="img"></canvas></div>`;
-
-export function screen(cv: HTMLCanvasElement, c: Ink): { g: CanvasRenderingContext2D; w: number; h: number } | null {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const [bw, bh] = box(cv);
-  const w = Math.round(bw * dpr), h = Math.round(bh * dpr);
-  if (!w || !h) return null;
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-  const g = cv.getContext('2d');
-  if (!g) return null;
-  g.globalAlpha = 1;
-  g.clearRect(0, 0, w, h);
-  return { g, w, h };
-}
-
-/** A 3D point turned by yaw (about y) and pitch (about x), then put in perspective: [sx, sy, depth]. */
-export function view3(x: number, y: number, z: number, yaw: number, pitch: number, cx: number, cy: number, s: number): [number, number, number] {
-  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const x1 = x * cyw + z * syw, z1 = -x * syw + z * cyw;
-  const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
-  const k = 3.2 / (3.2 - z2);
-  return [cx + x1 * s * k, cy - y1 * s * k, z2];
-}
-
-/** Drag on a screen to turn what it shows; a slow turn of its own when let go. */
-export function orbit(el: HTMLElement): { yaw: number; pitch: number; tick(dt: number): void } {
-  const o = { yaw: 0.6, pitch: 0.35, held: false, tick(dt: number) { if (!this.held) this.yaw += dt * 0.15; } };
-  let x0 = 0, y0 = 0;
-  el.addEventListener('pointerdown', (e) => { o.held = true; x0 = e.clientX; y0 = e.clientY; el.setPointerCapture(e.pointerId); e.stopPropagation(); });
-  el.addEventListener('pointermove', (e) => {
-    if (!o.held) return;
-    o.yaw += (e.clientX - x0) * 0.01; o.pitch = Math.max(-1.4, Math.min(1.4, o.pitch + (e.clientY - y0) * 0.01));
-    x0 = e.clientX; y0 = e.clientY;
-  });
-  const up = () => { o.held = false; };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-  return o;
-}

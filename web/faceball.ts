@@ -1,31 +1,38 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * CM-10 4D FACE BALL (VISUALIZER.4D-FaceBall, after VISUALIZER.Like.audio's FaceBall4D and its solid.mjs): the 3D
- * cloud (across BRIGHT, up LOUD, in depth NOISY) inside a truncated icosahedron, and a fourth dimension as a pull:
- * each moment is pulled toward the face of its loudest pitch class, as hard as the sound is tonal. The twelve
- * pentagons are the twelve pitch classes round the circle of fifths. A clearly tonal passage gathers on its
- * key's faces; noise stays in the middle (a moment that resists the pull disagrees with its pitch).
- * Drag to turn it.
+ * CM-10 4D FACE BALL (VISUALIZER.4D-FaceBall, from VISUALIZER.Like.audio's FaceBall4D and its solid.mjs).
  *
- * The solid is built, not tabled, as in solid.mjs: truncate a regular icosahedron (each of its 12 vertices
- * becomes a pentagon, each of its 30 edges two vertices: 60), and the edges are the pairs at the shortest
- * distance (90). V − E + F = 60 − 90 + 32 = 2.
+ * It draws the 3D cloud (across BRIGHT, up LOUD, in depth NOISY) in a truncated icosahedron. The fourth dimension is
+ * a pull: each moment moves to the face of its loudest pitch class, as far as the sound is tonal. The twelve pentagons
+ * are the twelve pitch classes, round the circle of fifths. A tonal passage collects on the faces of its key. Noise
+ * stays in the middle. Drag to turn it.
+ *
+ * The code makes the solid (no table), as solid.mjs does: it truncates a regular icosahedron (each of its 12 vertices
+ * becomes a pentagon, each of its 30 edges gives two vertices: 60). The edges are the pairs at the shortest distance
+ * (90). V − E + F = 60 − 90 + 32 = 2.
+ * Why: one file for each module. Used by: index.ts, the XTM src/modules/faceball.ts (for SCANALYZERS).
  */
 import { live, RECENT, theme, screen, view3, orbit, PITCHES, screenHtml } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
+/** A 3D vector. */
 type V3 = [number, number, number];
+/** The golden ratio. Why: the vertices of an icosahedron use it. */
 const PHI = (1 + Math.sqrt(5)) / 2;
+/** Gives a − b. */
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+/** Gives the squared distance from a to b. */
 const d2 = (a: V3, b: V3) => { const d = sub(a, b); return d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; };
+/** Gives a with the length 1. */
 const norm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+/** Makes the truncated icosahedron: its 60 vertices, its 90 edges and its 12 pentagon centres in circle-of-fifths order. Why: SOLID is made once from it. */
 function solid(): { verts: V3[]; edges: [number, number][]; pentagons: V3[] } {
   const ico: V3[] = [];
   for (const s of [1, -1]) for (const t of [1, -1]) ico.push([0, s, t * PHI], [s, t * PHI, 0], [t * PHI, 0, s]);
   const verts: V3[] = [];
   for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) {
-    if (Math.abs(d2(ico[i], ico[j]) - 4) > 1e-9) continue; // an icosahedron edge (length 2)
+    if (Math.abs(d2(ico[i], ico[j]) - 4) > 1e-9) continue; // An icosahedron edge (length 2).
     const a = ico[i], b = ico[j];
     verts.push([a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3, a[2] + (b[2] - a[2]) / 3],
       [a[0] + (2 * (b[0] - a[0])) / 3, a[1] + (2 * (b[1] - a[1])) / 3, a[2] + (2 * (b[2] - a[2])) / 3]);
@@ -35,7 +42,7 @@ function solid(): { verts: V3[]; edges: [number, number][]; pentagons: V3[] } {
   const e2 = d2(vs[0], vs.reduce((m, v, i) => (i && d2(vs[0], v) < d2(vs[0], m) ? v : m), vs[1]));
   const edges: [number, number][] = [];
   for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) if (Math.abs(d2(vs[i], vs[j]) - e2) < 1e-6) edges.push([i, j]);
-  // the pentagons in circle-of-fifths order: walk from the top, each next the nearest unused neighbour
+  // The pentagons in circle-of-fifths order: start at the top, then each next is the nearest neighbour not used.
   const centres = ico.map(norm);
   const order: V3[] = [centres.reduce((m, v) => (v[1] > m[1] ? v : m))];
   while (order.length < 12) {
@@ -44,24 +51,28 @@ function solid(): { verts: V3[]; edges: [number, number][]; pentagons: V3[] } {
   }
   return { verts: vs, edges, pentagons: order };
 }
+/** The solid, made once. Why: each frame draws it. */
 const SOLID = solid();
-/** pitch class → its pentagon (C, G, D, A … round the fifths) */
+/** The pentagon of each pitch class (C, G, D, A … round the fifths). Why: each moment moves to the pentagon of its pitch class. */
 const FACE_OF = Array.from({ length: 12 }, (_, pc) => SOLID.pentagons[(pc * 7) % 12]);
 
-/** CM-10 4D FACE BALL's face (docs/MODULE-CONTRACT.md): its screen. */
+/** Gives the face of CM-10 4D FACE BALL (docs/MODULE-CONTRACT.md): its screen. Why: index.ts and SCANALYZERS put it in their racks. */
 export const faceBallFace = (): string =>
   module({ model: 'CM-10', does: '4D FACE BALL', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': '4d' }, body: screenHtml('4d') });
 
+/** Draws CM-10 on its canvas while it shows. Why: one object for each face ball on the page. */
 export class FaceBall {
   private o;
   private last = 0;
 
+  /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
   constructor(private cv: HTMLCanvasElement) {
     this.o = orbit(cv);
     cv.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal. Drag to turn it';
     live.watch(cv, (now) => this.draw(now));
   }
 
+  /** Draws the solid, the names of the near pentagons and the last 10 s of moments. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
     this.o.tick(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
     this.last = now;
@@ -72,7 +83,7 @@ export class FaceBall {
     const S = Math.min(w, h) * 0.4, cx = w / 2, cy = h / 2;
     const P = (v: V3) => view3(v[0], v[1], v[2], this.o.yaw, this.o.pitch, cx, cy, S);
     const pv = SOLID.verts.map(P);
-    // the far edges faint, the near ones plain
+    // The far edges are faint, the near edges are plain.
     for (const near of [false, true]) {
       g.strokeStyle = c.grid; g.lineWidth = near ? 1.5 : 1; g.globalAlpha = near ? 1 : 0.45;
       g.beginPath();
@@ -82,7 +93,7 @@ export class FaceBall {
       }
       g.stroke();
     }
-    // the near pentagons named
+    // Name the near pentagons.
     g.globalAlpha = 1; g.fillStyle = c.grid; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = `700 ${Math.round(w / 24)}px ui-monospace, monospace`;
     FACE_OF.forEach((f, pc) => { const p = P(f); if (p[2] > 0.1) g.fillText(PITCHES[pc], p[0], p[1]); });
@@ -93,7 +104,7 @@ export class FaceBall {
       if (!m.live) continue;
       const free: V3 = [(m.bright * 2 - 1) * 0.5, (m.level * 2 - 1) * 0.5, (m.noisy * 2 - 1) * 0.5];
       const f = FACE_OF[m.pc];
-      // seated on its face, a little scattered by where it sits in the cube
+      // Put it on its face, a little scattered by its position in the cube.
       const seat: V3 = norm([f[0] + free[0] * 0.3, f[1] + free[1] * 0.3, f[2] + free[2] * 0.3]).map((x) => x * 0.95) as V3;
       const pull = Math.min(1, Math.max(0, (m.clarity - 1 / 12) / 0.35));
       const p = P([free[0] + (seat[0] - free[0]) * pull, free[1] + (seat[1] - free[1]) * pull, free[2] + (seat[2] - free[2]) * pull]);

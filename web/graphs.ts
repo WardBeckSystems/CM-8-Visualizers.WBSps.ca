@@ -1,17 +1,23 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * CM-8 2D GRAPHS (VISUALIZER.2D-Graphs, after VISUALIZER.Like.audio's Scatter2D): a scatter of the last ten
- * seconds (SPEED: ×4 2.5 s … 1/4 40 s, or 1/360 five minutes a point a second), a point a moment, x and y picked on the keys below; the newest glows, the past fades. A trail joins the
- * last second so the way the sound moves reads at a glance.
+ * CM-8 2D GRAPHS (VISUALIZER.2D-Graphs, from VISUALIZER.Like.audio's Scatter2D): a scatter of the last ten seconds.
+ *
+ * SPEED: ×4 2.5 s … 1/4 40 s, or 1/360 five minutes with one point for each second. Each moment is one point. The keys
+ * pick x and y. The newest point glows, and the past fades. A trail joins the last second, so that the user sees how
+ * the sound moves.
+ * Why: one file for each module. Used by: index.ts, cloud.ts (X_FIELDS, Y_FIELDS).
  */
 import { live, theme, screen, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
+/** The fields of the ACROSS keys. Why: CM-9 uses the same list. */
 export const X_FIELDS: Field[] = ['bright', 'noisy', 'wide', 'zcr'];
+/** The fields of the UP keys. Why: CM-9 uses the same list. */
 export const Y_FIELDS: Field[] = ['level', 'flux', 'peaky', 'clarity'];
+/** The localStorage key of the picks. Why: the face opens with the last picks. */
 const KEY = 'xtm.viz.2d';
 
-/** CM-8 2D GRAPHS's face (docs/MODULE-CONTRACT.md): its screen and keys. */
+/** Gives the face of CM-8 2D GRAPHS (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
 export const graphsFace = (): string =>
   module({ model: 'CM-8', does: '2D GRAPHS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '2d' },
     body: screenHtml('2d'),
@@ -21,11 +27,13 @@ export const graphsFace = (): string =>
       speedGroup(),
     ] });
 
+/** Draws CM-8 and handles its keys. Why: one object for the module. */
 export class Graphs {
   private x: Field = 'bright';
   private y: Field = 'level';
   private slow = 1;
 
+  /** Reads the saved picks, connects the keys and registers the draw. Why: mountVisualizers makes it once. */
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); if (X_FIELDS.includes(s.x)) this.x = s.x; if (Y_FIELDS.includes(s.y)) this.y = s.y; if (SLOWS.includes(s.slow)) this.slow = s.slow; } catch {}
     mod.addEventListener('click', (e) => {
@@ -39,6 +47,7 @@ export class Graphs {
     live.watch(cv, () => this.draw());
   }
 
+  /** Lights the picked keys and writes the canvas tooltip. Why: after each pick. */
   private keys(): void {
     this.mod.querySelectorAll<HTMLElement>('[data-viz-x], [data-viz-y], [data-viz-slow]').forEach((k) => {
       const on = k.dataset.vizX ? k.dataset.vizX === this.x : k.dataset.vizY ? k.dataset.vizY === this.y : Number(k.dataset.vizSlow) === this.slow;
@@ -48,6 +57,7 @@ export class Graphs {
     this.cv.title = `Each point a moment of the last ${spanWords(this.slow)}: across, ${FIELDS[this.x].title}; up, ${FIELDS[this.y].title}`;
   }
 
+  /** Draws the grid, the points and the trail. Why: the analysis loop calls it for each frame. */
   private draw(): void {
     const c = theme(this.cv);
     const s = screen(this.cv, c);
@@ -55,7 +65,7 @@ export class Graphs {
     const { g, w, h } = s;
     const pad = w * 0.08;
     const X = (v: number) => pad + v * (w - 2 * pad), Y = (v: number) => h - pad - v * (h - 2 * pad);
-    // the grid: quarters
+    // The grid: quarters.
     g.strokeStyle = c.grid; g.lineWidth = 1;
     g.beginPath();
     for (let i = 0; i <= 4; i++) { g.moveTo(X(i / 4), Y(0)); g.lineTo(X(i / 4), Y(1)); g.moveTo(X(0), Y(i / 4)); g.lineTo(X(1), Y(i / 4)); }
@@ -74,7 +84,7 @@ export class Graphs {
       g.fillStyle = age < 0.02 ? c.hot : c.ink;
       g.fillRect(X(m[this.x]) - r / 2, Y(m[this.y]) - r / 2, r, r);
     }
-    // the last 24 points as a trail (a second, or at 1/360 24 s)
+    // The last 24 points as a trail (one second, or 24 s at 1/360).
     g.globalAlpha = 0.8; g.strokeStyle = c.hot; g.lineWidth = Math.max(1, r / 2);
     g.beginPath();
     for (let i = Math.max(0, n - 24); i < n; i++) { const m = ms[o + i]; i === Math.max(0, n - 24) ? g.moveTo(X(m[this.x]), Y(m[this.y])) : g.lineTo(X(m[this.x]), Y(m[this.y])); }
