@@ -31,7 +31,8 @@
  * The bass bands come from a 4096-point FFT, two times the others (analysis.ts BASS_N).
  * The face keeps the choices (not HOLD). Used by: index.ts.
  */
-import { live, BANDS, HZ, LONG, SPHERE_SLOWS as SLOWS, SEC_MS, slowLabel, theme, screen, screenHtml, type Ink, type Moment } from './analysis';
+import { live, BANDS, HZ, LONG, SPHERE_SLOWS as SLOWS, SEC_MS, slowLabel, theme, screen, screenSize, screenHtml, type Ink, type Moment } from './analysis';
+import { GlBatch, Tris } from '../../src/views/xtm/lib/gl-batch';
 import { module } from '../../src/modules/wbs-module';
 
 /** The meridians in one turn at FULL (6.7 s); × 2 at 1/2 (13 s), × 4 at 1/4 (27 s). */
@@ -147,6 +148,14 @@ export class Sphere {
   /** The meridian before (FACES joins it to this one). */
   private pxs = new Float32Array(BANDS);
   private pys = new Float32Array(BANDS);
+  /**
+   * The WebGL2 renderer of the screen: null when the 2D canvas draws (no WebGL2, or ?gl=0); undefined before the first draw.
+   * Why: the user asked to move drawing to the GPU (user, 2026-12-13: "I would like to offload some of the website
+   * rendering to the gpu"). The sphere drew some thousands of 2D paths in each frame on the main thread.
+   */
+  private gl: GlBatch | null | undefined;
+  /** The triangles of one batch (kept from frame to frame). */
+  private tris = new Tris();
 
   /** Reads the saved choices, connects the keys, the pop-out and the drags, and registers the draw. Why: mountVisualizers makes it once. */
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
@@ -282,9 +291,19 @@ export class Sphere {
     const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
     const c = theme(this.cv);
-    const s = screen(this.cv, c);
-    if (!s) return;
-    const { g, w, h } = s;
+    // The first draw decides the kind of context for the life of the canvas: WebGL2 if it can, else 2D.
+    if (this.gl === undefined) this.gl = GlBatch.on(this.cv);
+    const gl = this.gl;
+    let g: CanvasRenderingContext2D | null = null, w: number, h: number;
+    if (gl) {
+      const size = screenSize(this.cv);
+      if (!size || !gl.begin(size[0], size[1])) return;
+      [w, h] = size;
+    } else {
+      const s = screen(this.cv, c);
+      if (!s) return;
+      ({ g, w, h } = s);
+    }
     const scale = HEATS.find((x) => x.id === this.heat)?.stops;
     // Each scale is on the clear screen (the canvas's CSS background, --viz-screen).
     const body = c.bg;
@@ -338,9 +357,22 @@ export class Sphere {
       [xs, pxs] = [pxs, xs]; [ys, pys] = [pys, ys];
     }
     const lw = Math.max(1, R / 220);
-    // Draw one bucket as the context's own path (no Path2D).
+    // The alpha of the next bucket (the 2D context's globalAlpha, kept here for the WebGL batches too).
+    let alpha = 1;
+    const t = this.tris;
+    // Draw one bucket: as one WebGL batch (each pixel one time, as one 2D path), or as the context's own path (no Path2D).
     const put = (q: number[], col: string, width: number, head = false) => {
       if (!q.length) return;
+      if (gl) {
+        t.clear();
+        if (this.show === 'faces' && !head) for (let j = 0; j < q.length; j += 8) t.quad(q[j], q[j + 1], q[j + 2], q[j + 3], q[j + 4], q[j + 5], q[j + 6], q[j + 7]);
+        else if (this.show !== 'dots') for (let j = 0; j < q.length; j += 4) t.line(q[j], q[j + 1], q[j + 2], q[j + 3], width);
+        else for (let j = 0; j < q.length; j += 3) t.square(q[j], q[j + 1], q[j + 2]);
+        gl.fill(t, col, alpha);
+        return;
+      }
+      if (!g) return;
+      g.globalAlpha = alpha;
       g.beginPath();
       if (this.show === 'faces' && !head) {
         for (let j = 0; j < q.length; j += 8) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); g.lineTo(q[j + 4], q[j + 5]); g.lineTo(q[j + 6], q[j + 7]); g.closePath(); }
@@ -356,21 +388,26 @@ export class Sphere {
     const paint = (side: number, k: number) => {
       for (let a = 0; a < AGES; a++) for (let l = 0; l < LEVELS; l++) {
         const v = (l + 0.5) / LEVELS;
-        g.globalAlpha = k * (1 - (0.75 * a) / AGES) * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
+        alpha = k * (1 - (0.75 * a) / AGES) * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
         put(bins[(side * AGES + a) * LEVELS + l], scale ? colour(scale, v) : l >= LEVELS - 2 ? c.hot : c.ink, lw);
       }
       // The play head.
-      g.globalAlpha = k;
+      alpha = k;
       put(bins[BUCKETS + side], c.hot, lw * 2, true);
     };
     paint(0, 0.22);
     // The body of the sphere, between the far side and the near side: a faint wash of the clear screen (no black
     // disc). The far side is dimmer, so the near side is easy to read on top of it.
-    g.globalAlpha = 0.8;
-    g.fillStyle = body;
-    g.beginPath(); g.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); g.fill();
-    g.globalAlpha = 0.5; g.strokeStyle = c.grid; g.lineWidth = 1; g.stroke();
+    if (gl) {
+      gl.fill(t.clear().disc(cx, cy, R * 0.99), body, 0.8);
+      gl.fill(t.clear().ring(cx, cy, R * 0.99, 1), c.grid, 0.5);
+    } else if (g) {
+      g.globalAlpha = 0.8;
+      g.fillStyle = body;
+      g.beginPath(); g.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); g.fill();
+      g.globalAlpha = 0.5; g.strokeStyle = c.grid; g.lineWidth = 1; g.stroke();
+    }
     paint(1, 1);
-    g.globalAlpha = 1;
+    if (g) g.globalAlpha = 1;
   }
 }

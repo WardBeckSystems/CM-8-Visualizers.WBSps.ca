@@ -47,15 +47,26 @@ function box(cv: HTMLCanvasElement): [number, number] {
 export const screenHtml = (id: string) => `<div class="wbs-mod-meter viz-screen"><canvas data-viz="${id}" role="img"></canvas></div>`;
 
 /**
+ * Gives the size in device px (max. 2×) of a canvas's box, or null when it has no size. It makes no context.
+ *
+ * Why: a WebGL face (src/views/xtm/lib/gl-batch.ts) needs the size, and a canvas can have only one kind of context.
+ */
+export function screenSize(cv: HTMLCanvasElement): [number, number] | null {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const [bw, bh] = box(cv);
+  const w = Math.round(bw * dpr), h = Math.round(bh * dpr);
+  return w && h ? [w, h] : null;
+}
+
+/**
  * Sizes a canvas to its box (device px, max. 2×) and gives its context, cleared, or null when it has no size.
  *
  * Why: each face calls it at the start of its draw. The screen's face is the canvas's CSS background (visualizers.css).
  */
 export function screen(cv: HTMLCanvasElement, c: Ink): { g: CanvasRenderingContext2D; w: number; h: number } | null {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const [bw, bh] = box(cv);
-  const w = Math.round(bw * dpr), h = Math.round(bh * dpr);
-  if (!w || !h) return null;
+  const size = screenSize(cv);
+  if (!size) return null;
+  const [w, h] = size;
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const g = cv.getContext('2d');
   if (!g) return null;

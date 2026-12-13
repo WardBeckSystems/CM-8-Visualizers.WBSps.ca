@@ -27,7 +27,7 @@ import { LONG } from './speed';
 // These items moved to their own files. The faces import them from here.
 export { fft } from './fft';
 export { LONG, SLOWS, SPHERE_SLOWS, slowLabel, spanWords, speedGroup } from './speed';
-export { type Ink, theme, screenHtml, screen } from './screen';
+export { type Ink, theme, screenHtml, screen, screenSize } from './screen';
 export { view3, orbit } from './view3d';
 
 /** The length of the main FFT, in samples. Why: 23.4 Hz for each bin at 48 kHz is enough above BASS_HZ. */
