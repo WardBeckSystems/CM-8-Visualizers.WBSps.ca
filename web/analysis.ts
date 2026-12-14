@@ -57,7 +57,7 @@ export const RECENT = HZ * 10;
 /** The max. number of moments made in one frame (when a view comes back on the screen). Why: a long catch-up must not stop the page. */
 const CATCH_UP = HZ * 10;
 /** The range of the bands, in Hz. Why: the spectrum shows 30 Hz … 16 kHz. */
-const F_LO = 30, F_HI = 16000;
+export const F_LO = 30, F_HI = 16000;
 /** The dB range of a band (0 … 1 over −96 … −12 dB). Why: the bands are normalized into 0 … 1. */
 const DB_LO = -96, DB_HI = -12;
 

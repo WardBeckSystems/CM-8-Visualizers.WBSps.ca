@@ -38,3 +38,7 @@
 /* POP: the sphere's screen over the whole of its own window (sphere.ts POPPED); the module's rack zoom undone */
 html.xtm-viz-pop .viz-screen.viz-popped { position: fixed; inset: 0; z-index: 100000; width: 100vw !important; height: 100vh !important; margin: 0; zoom: calc(1 / var(--rack-z, 1)); background: var(--wbs-panel, #1b1d21); }
 html.xtm-viz-pop .viz-screen.viz-popped canvas { border: 0; border-radius: 0; }
+
+/* CM-13: the names of the reference circles of latitude (100, 1k, 5k, 10k), at the near side's right limb (sphere.ts) */
+.viz-mod .viz-screen { position: relative; }
+.viz-sphere-hz { position: absolute; transform: translate(4px, -50%); pointer-events: none; font: 700 0.5rem/1 'Helvetica Neue', Helvetica, Arial, sans-serif; letter-spacing: 0.04em; color: var(--viz-screen-ink); opacity: 0.75; }

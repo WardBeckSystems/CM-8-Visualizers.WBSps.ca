@@ -31,7 +31,7 @@
  * The bass bands come from a 4096-point FFT, two times the others (analysis.ts BASS_N).
  * The face keeps the choices (not HOLD). Used by: index.ts.
  */
-import { live, BANDS, HZ, LONG, SPHERE_SLOWS as SLOWS, SEC_MS, slowLabel, theme, screen, screenSize, screenHtml, type Ink, type Moment } from './analysis';
+import { live, BANDS, HZ, F_LO, F_HI, LONG, SPHERE_SLOWS as SLOWS, SEC_MS, slowLabel, theme, screen, screenSize, screenHtml, type Ink, type Moment } from './analysis';
 import { GlBatch, Tris } from '../../src/views/xtm/lib/gl-batch';
 import { module } from '../../src/modules/wbs-module';
 
@@ -51,6 +51,13 @@ const KEY = 'xtm.viz.sphere';
 const POPPED = new URLSearchParams(location.search).get('viz') === 'sphere';
 /** The number of buckets: side × age × level. The play head's two sides come after them. */
 const BUCKETS = 2 * AGES * LEVELS;
+/**
+ * The reference circles of latitude, in Hz, and their names (user, 2026-12-13: "along the latitude we need refs grid
+ * lines on the globe. 100hz 1k 10k", "5k"). Why: a band's height on the sphere reads as a frequency.
+ */
+const GRID_HZ: [number, string][] = [[100, '100'], [1000, '1k'], [5000, '5k'], [10000, '10k']];
+/** The steps round one circle of latitude. */
+const GRID_STEPS = 96;
 const lat = Array.from({ length: BANDS }, (_, b) => { const t = ((b + 0.5) / BANDS) * Math.PI; return [Math.cos(t), Math.sin(t)]; });
 
 /** The colour stops of a heat scale: [position 0 … 1, r, g, b]. */
@@ -438,6 +445,36 @@ export class Sphere {
       alpha = k;
       put(bins[BUCKETS + side], c.hot, lw * 2, true);
     };
+    // The reference circles of latitude on the unit sphere (no level lift), split into the far and the near side.
+    const gridSegs: [number[], number[]] = [[], []];
+    const labels: [number, number, string][] = [];
+    for (const [f, name] of GRID_HZ) {
+      const tb = Math.log(f / F_LO) / Math.log(F_HI / F_LO);
+      const th = (this.treble === 'n' ? 1 - tb : tb) * Math.PI;
+      const cy0 = Math.cos(th), sy0 = Math.sin(th);
+      let px = 0, py = 0, pside = -1, best = -Infinity, lx = 0, ly = 0;
+      for (let k = 0; k <= GRID_STEPS; k++) {
+        const lon = (k / GRID_STEPS) * 2 * Math.PI;
+        const x0 = sy0 * Math.sin(lon), z0 = sy0 * Math.cos(lon);
+        const x = x0 * cyw + z0 * syw, z = -x0 * syw + z0 * cyw;
+        const sx = cx + x * R, sy = cy - (cy0 * ct - z * st) * R;
+        const side = cy0 * st + z * ct >= 0 ? 1 : 0;
+        if (k > 0 && side === pside) gridSegs[side].push(px, py, sx, sy);
+        // its name at the right limb of the near side
+        if (side === 1 && x > best) { best = x; lx = sx; ly = sy; }
+        px = sx; py = sy; pside = side;
+      }
+      if (best > -Infinity) labels.push([lx, ly, name]);
+    }
+    const grid = (q: number[], a: number) => {
+      if (!q.length) return;
+      if (gl) { t.clear(); for (let j = 0; j < q.length; j += 4) t.line(q[j], q[j + 1], q[j + 2], q[j + 3], lw); gl.fill(t, c.grid, a); return; }
+      if (!g) return;
+      g.globalAlpha = a; g.beginPath();
+      for (let j = 0; j < q.length; j += 4) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); }
+      g.strokeStyle = c.grid; g.lineWidth = lw; g.stroke();
+    };
+    grid(gridSegs[0], 0.35);
     paint(0, 0.22);
     // The body of the sphere, between the far side and the near side: a faint wash of the clear screen (no black
     // disc). The far side is dimmer, so the near side is easy to read on top of it.
@@ -450,7 +487,29 @@ export class Sphere {
       g.beginPath(); g.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); g.fill();
       g.globalAlpha = 0.5; g.strokeStyle = c.grid; g.lineWidth = 1; g.stroke();
     }
+    grid(gridSegs[1], 0.9);
     paint(1, 1);
     if (g) g.globalAlpha = 1;
+    this.hzLabels(labels, w, h);
+  }
+
+  /** The names of the reference circles (100, 1k, 5k, 10k) in the screen's HTML over the canvas (WebGL has no text). */
+  private hzEls: HTMLElement[] = [];
+  /** Moves the names to their circles. Why: draw calls it each frame; only a moved name is written. */
+  private hzLabels(labels: [number, number, string][], w: number, h: number): void {
+    const host = this.cv.parentElement;
+    if (!host) return;
+    while (this.hzEls.length < GRID_HZ.length) {
+      const e = document.createElement('span');
+      e.className = 'viz-sphere-hz';
+      host.append(e);
+      this.hzEls.push(e);
+    }
+    this.hzEls.forEach((e, i) => {
+      const l = labels.find((x) => x[2] === GRID_HZ[i][1]);
+      const css = l ? `left:${((l[0] / w) * 100).toFixed(1)}%;top:${((l[1] / h) * 100).toFixed(1)}%` : 'display:none';
+      if (e.getAttribute('style') !== css) e.setAttribute('style', css);
+      if (e.textContent !== GRID_HZ[i][1]) e.textContent = GRID_HZ[i][1];
+    });
   }
 }
