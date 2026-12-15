@@ -53,9 +53,9 @@ const POPPED = new URLSearchParams(location.search).get('viz') === 'sphere';
 const BUCKETS = 2 * AGES * LEVELS;
 /**
  * The reference circles of latitude, in Hz, and their names (user, 2026-12-13: "along the latitude we need refs grid
- * lines on the globe. 100hz 1k 10k", "5k"). Why: a band's height on the sphere reads as a frequency.
+ * lines on the globe. 100hz 1k 10k", "5k"; 2026-12-14: "add 500"). Why: a band's height on the sphere reads as a frequency.
  */
-const GRID_HZ: [number, string][] = [[100, '100'], [1000, '1k'], [5000, '5k'], [10000, '10k']];
+const GRID_HZ: [number, string][] = [[100, '100'], [500, '500'], [1000, '1k'], [5000, '5k'], [10000, '10k']];
 /** The steps round one circle of latitude. */
 const GRID_STEPS = 96;
 const lat = Array.from({ length: BANDS }, (_, b) => { const t = ((b + 0.5) / BANDS) * Math.PI; return [Math.cos(t), Math.sin(t)]; });
@@ -493,7 +493,7 @@ export class Sphere {
     this.hzLabels(labels, w, h);
   }
 
-  /** The names of the reference circles (100, 1k, 5k, 10k) in the screen's HTML over the canvas (WebGL has no text). */
+  /** The names of the reference circles (100, 500, 1k, 5k, 10k) in the screen's HTML over the canvas (WebGL has no text). */
   private hzEls: HTMLElement[] = [];
   /** Moves the names to their circles. Why: draw calls it each frame; only a moved name is written. */
   private hzLabels(labels: [number, number, string][], w: number, h: number): void {
