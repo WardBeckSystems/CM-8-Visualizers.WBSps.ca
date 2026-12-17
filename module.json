@@ -12,7 +12,7 @@
       "meter": "page",
       "io": { "in": "audio", "out": "none" },
       "guide": [
-        "SET sound to play into the meters.",
+        "PUSH input key 1 to 4, with sound.",
         "PUSH the bottom screw to show the keys.",
         "PICK DOTS, LINES or FACES.",
         "PICK the colours at HEAT.",
@@ -33,7 +33,7 @@
       "meter": "page",
       "io": { "in": "audio", "out": "none" },
       "guide": [
-        "SET sound to play into the meters.",
+        "PUSH input key 1 to 4, with sound.",
         "PUSH the bottom screw to show the keys.",
         "PICK a measure at ACROSS.",
         "PICK a measure at UP.",
@@ -53,7 +53,7 @@
       "meter": "page",
       "io": { "in": "audio", "out": "none" },
       "guide": [
-        "SET sound to play into the meters.",
+        "PUSH input key 1 to 4, with sound.",
         "PUSH the bottom screw to show the keys.",
         "PICK a measure at ACROSS, UP and DEPTH.",
         "PICK how far back at SPEED.",
@@ -73,7 +73,7 @@
       "meter": "page",
       "io": { "in": "audio", "out": "none" },
       "guide": [
-        "SET music to play into the meters.",
+        "PUSH input key 1 to 4, with music.",
         "TURN the ball with the mouse or finger.",
         "WATCH the points go to their note."
       ]
@@ -90,7 +90,7 @@
       "meter": "page",
       "io": { "in": "audio", "out": "none" },
       "guide": [
-        "SET sound to play into the meters.",
+        "PUSH input key 1 to 4, with sound.",
         "WATCH the red line: the sound now.",
         "WATCH the lines close up on steady sound.",
         "WATCH them spread when the sound changes."
@@ -108,7 +108,7 @@
       "meter": "page",
       "io": { "in": "audio", "out": "none" },
       "guide": [
-        "SET sound to play into the meters.",
+        "PUSH input key 1 to 4, with sound.",
         "WATCH the ring: the last second of sound.",
         "WATCH PEAK, RMS and CREST in the list.",
         "WATCH CLIP: 0 means no full-scale samples."

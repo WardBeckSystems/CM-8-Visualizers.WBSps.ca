@@ -86,7 +86,7 @@ Open the XTM at [#data](https://xtm.wbsps.ca/#data).
 
 **CM-13 Sphere**
 
-1. SET sound to play into the meters.
+1. PUSH input key 1 to 4, with sound.
 2. PUSH the bottom screw to show the keys.
 3. PICK DOTS, LINES or FACES.
 4. PICK the colours at HEAT.
@@ -96,7 +96,7 @@ Open the XTM at [#data](https://xtm.wbsps.ca/#data).
 
 **CM-8 2D Graphs**
 
-1. SET sound to play into the meters.
+1. PUSH input key 1 to 4, with sound.
 2. PUSH the bottom screw to show the keys.
 3. PICK a measure at ACROSS.
 4. PICK a measure at UP.
@@ -105,7 +105,7 @@ Open the XTM at [#data](https://xtm.wbsps.ca/#data).
 
 **CM-9 3D Cloud**
 
-1. SET sound to play into the meters.
+1. PUSH input key 1 to 4, with sound.
 2. PUSH the bottom screw to show the keys.
 3. PICK a measure at ACROSS, UP and DEPTH.
 4. PICK how far back at SPEED.
@@ -114,20 +114,20 @@ Open the XTM at [#data](https://xtm.wbsps.ca/#data).
 
 **CM-10 4D Face Ball**
 
-1. SET music to play into the meters.
+1. PUSH input key 1 to 4, with music.
 2. TURN the ball with the mouse or finger.
 3. WATCH the points go to their note.
 
 **CM-11 5D Vectors**
 
-1. SET sound to play into the meters.
+1. PUSH input key 1 to 4, with sound.
 2. WATCH the red line: the sound now.
 3. WATCH the lines close up on steady sound.
 4. WATCH them spread when the sound changes.
 
 **CM-12 Examiner**
 
-1. SET sound to play into the meters.
+1. PUSH input key 1 to 4, with sound.
 2. WATCH the ring: the last second of sound.
 3. WATCH PEAK, RMS and CREST in the list.
 4. WATCH CLIP: 0 means no full-scale samples.
