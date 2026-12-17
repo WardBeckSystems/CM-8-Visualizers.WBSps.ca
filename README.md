@@ -6,9 +6,9 @@
 | **CM-13 Sphere** | THE SPECTRUM ROUND A TURNING SPHERE | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
 | **CM-8 2D Graphs** | TWO MEASURES AGAINST EACH OTHER | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
 | **CM-9 3D Cloud** | THREE MEASURES IN A TURNING CUBE | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
-| **CM-10 4D Face Ball** | THE CLOUD PULLED TO ITS PITCH | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
-| **CM-11 5D Vectors** | FIVE MEASURES, A LINE A MOMENT | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
-| **CM-12 Examiner** | THE LAST SECOND AND THE RAW BLOCK | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-10 4D Face Ball** | THE CLOUD PULLED TO ITS PITCH | [#data-2](https://xtm.wbsps.ca/#data-2) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-11 5D Vectors** | FIVE MEASURES, A LINE A MOMENT | [#data-2](https://xtm.wbsps.ca/#data-2) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-12 Examiner** | THE LAST SECOND AND THE RAW BLOCK | [#data-2](https://xtm.wbsps.ca/#data-2) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/CM-8-Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
 <!-- /made:top -->
 
 VISUALIZERS, modules of the Ward-Beck XTM's data tab: the Scanalyzer suite's visualizers (its stage
@@ -82,7 +82,7 @@ Hold the model number CM-13 for 0.6 s: the board opens.
 ## How to use
 
 <!-- made:use -->
-Open the XTM at [#data](https://xtm.wbsps.ca/#data).
+Open the XTM at [#data](https://xtm.wbsps.ca/#data) and [#data-2](https://xtm.wbsps.ca/#data-2).
 
 **CM-13 Sphere**
 
