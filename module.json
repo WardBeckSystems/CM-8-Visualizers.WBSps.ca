@@ -1,0 +1,118 @@
+{
+  "modules": [
+    {
+      "model": "CM-13",
+      "name": "Sphere",
+      "does": "THE SPECTRUM ROUND A TURNING SPHERE",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Visualizers.WBSps.ca", "path": "web/analysis.ts", "crate": null },
+      "engine": null,
+      "meter": "page",
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "SET sound to play into the meters.",
+        "PUSH the bottom screw to show the keys.",
+        "PICK DOTS, LINES or FACES.",
+        "PICK the colours at HEAT.",
+        "PUSH HOLD to freeze the picture.",
+        "TURN the sphere with the mouse or finger.",
+        "WATCH the red line: the sound now."
+      ]
+    },
+    {
+      "model": "CM-8",
+      "name": "2D Graphs",
+      "does": "TWO MEASURES AGAINST EACH OTHER",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Visualizers.WBSps.ca", "path": "web/analysis.ts", "crate": null },
+      "engine": null,
+      "meter": "page",
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "SET sound to play into the meters.",
+        "PUSH the bottom screw to show the keys.",
+        "PICK a measure at ACROSS.",
+        "PICK a measure at UP.",
+        "PICK how far back at SPEED.",
+        "WATCH the red trail: the last second."
+      ]
+    },
+    {
+      "model": "CM-9",
+      "name": "3D Cloud",
+      "does": "THREE MEASURES IN A TURNING CUBE",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Visualizers.WBSps.ca", "path": "web/analysis.ts", "crate": null },
+      "engine": null,
+      "meter": "page",
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "SET sound to play into the meters.",
+        "PUSH the bottom screw to show the keys.",
+        "PICK a measure at ACROSS, UP and DEPTH.",
+        "PICK how far back at SPEED.",
+        "TURN the cube with the mouse or finger.",
+        "WATCH the red point: the sound now."
+      ]
+    },
+    {
+      "model": "CM-10",
+      "name": "4D Face Ball",
+      "does": "THE CLOUD PULLED TO ITS PITCH",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Visualizers.WBSps.ca", "path": "web/analysis.ts", "crate": null },
+      "engine": null,
+      "meter": "page",
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "SET music to play into the meters.",
+        "TURN the ball with the mouse or finger.",
+        "WATCH the points go to their note."
+      ]
+    },
+    {
+      "model": "CM-11",
+      "name": "5D Vectors",
+      "does": "FIVE MEASURES, A LINE A MOMENT",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Visualizers.WBSps.ca", "path": "web/analysis.ts", "crate": null },
+      "engine": null,
+      "meter": "page",
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "SET sound to play into the meters.",
+        "WATCH the red line: the sound now.",
+        "WATCH the lines close up on steady sound.",
+        "WATCH them spread when the sound changes."
+      ]
+    },
+    {
+      "model": "CM-12",
+      "name": "Examiner",
+      "does": "THE LAST SECOND AND THE RAW BLOCK",
+      "view": "data",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Visualizers.WBSps.ca", "path": "web/analysis.ts", "crate": null },
+      "engine": null,
+      "meter": "page",
+      "io": { "in": "audio", "out": "none" },
+      "guide": [
+        "SET sound to play into the meters.",
+        "WATCH the ring: the last second of sound.",
+        "WATCH PEAK, RMS and CREST in the list.",
+        "WATCH CLIP: 0 means no full-scale samples."
+      ]
+    }
+  ]
+}

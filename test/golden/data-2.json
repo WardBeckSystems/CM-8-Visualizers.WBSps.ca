@@ -1,0 +1,23 @@
+{
+  "view": "data-2",
+  "modules": [
+    {
+      "model": "CM-10",
+      "keys": 0,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "CM-11",
+      "keys": 0,
+      "lit": [],
+      "dm": []
+    },
+    {
+      "model": "CM-12",
+      "keys": 0,
+      "lit": [],
+      "dm": []
+    }
+  ]
+}

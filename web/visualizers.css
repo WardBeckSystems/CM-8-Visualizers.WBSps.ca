@@ -22,7 +22,7 @@
 .viz-mod .viz-fields .wbs-line, .viz-mod .viz-fields .wbs-line b, .viz-mod .viz-fields .wbs-line span { color: var(--viz-screen-ink); background: none; }
 .viz-fields .wbs-line { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 5px; }
 .viz-fields .wbs-line b { font-weight: 800; }
-.viz-fields .wbs-line span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.viz-fields .wbs-line span { line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* The keys hidden in the bottom screw (web/index.ts settingsScrews; user, 2026-12-06): put away until the screw under
    the module's name is pressed, the screen filling the face meanwhile; the screw is the module's own, a button */
