@@ -1,5 +1,16 @@
 # Visualizers.WBSps.ca
 
+<!-- made:top -->
+| Module | What it does | Live module | Archive document | Core code |
+|---|---|---|---|---|
+| **CM-13 Sphere** | THE SPECTRUM ROUND A TURNING SPHERE | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-8 2D Graphs** | TWO MEASURES AGAINST EACH OTHER | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-9 3D Cloud** | THREE MEASURES IN A TURNING CUBE | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-10 4D Face Ball** | THE CLOUD PULLED TO ITS PITCH | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-11 5D Vectors** | FIVE MEASURES, A LINE A MOMENT | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+| **CM-12 Examiner** | THE LAST SECOND AND THE RAW BLOCK | [#data](https://xtm.wbsps.ca/#data) | new module | [web/analysis.ts](https://github.com/WardBeckSystems/Visualizers.WBSps.ca/blob/main/web/analysis.ts) |
+<!-- /made:top -->
+
 VISUALIZERS, modules of the Ward-Beck XTM's data tab: the Scanalyzer suite's visualizers (its stage
 `08_VISUALIZERS`: 2D Graphs, 3D Point Cloud, 4D Face Ball, 5D MultiVector, Examiner) and the spectrogram on a
 sphere, live on
@@ -43,6 +54,85 @@ To use them, play sound into the meters and open ANALYZERS ▸ DATA. They change
 To reuse them, take the analysis (`live` in `web/analysis.ts`) for the numbers, or `mountVisualizers` for the modules
 ([the example](docs/example.ts)). Both need the XTM's `src/` (the meter engine and the module shell).
 
+## Front
+
+<!-- made:front -->
+<img src="docs/front.png" alt="The front of the CM-13 Sphere" height="420">
+<img src="docs/front-cm-8.png" alt="The front of the CM-8 2D Graphs" height="420">
+<img src="docs/front-cm-9.png" alt="The front of the CM-9 3D Cloud" height="420">
+<img src="docs/front-cm-10.png" alt="The front of the CM-10 4D Face Ball" height="420">
+<img src="docs/front-cm-11.png" alt="The front of the CM-11 5D Vectors" height="420">
+<img src="docs/front-cm-12.png" alt="The front of the CM-12 Examiner" height="420">
+<!-- /made:front -->
+
+## In its bucket
+
+<!-- made:bucket -->
+<img src="docs/bucket.png" alt="The whole bucket: DATA in the XTM" width="100%">
+<!-- /made:bucket -->
+
+## Its board
+
+<!-- made:board -->
+Hold the model number CM-13 for 0.6 s: the board opens.
+
+<img src="docs/pcb.png" alt="The board: IN, GUIDE, CIRCUIT, SETTINGS, OUT" width="100%">
+<!-- /made:board -->
+
+## How to use
+
+<!-- made:use -->
+Open the XTM at [#data](https://xtm.wbsps.ca/#data).
+
+**CM-13 Sphere**
+
+1. SET sound to play into the meters.
+2. PUSH the bottom screw to show the keys.
+3. PICK DOTS, LINES or FACES.
+4. PICK the colours at HEAT.
+5. PUSH HOLD to freeze the picture.
+6. TURN the sphere with the mouse or finger.
+7. WATCH the red line: the sound now.
+
+**CM-8 2D Graphs**
+
+1. SET sound to play into the meters.
+2. PUSH the bottom screw to show the keys.
+3. PICK a measure at ACROSS.
+4. PICK a measure at UP.
+5. PICK how far back at SPEED.
+6. WATCH the red trail: the last second.
+
+**CM-9 3D Cloud**
+
+1. SET sound to play into the meters.
+2. PUSH the bottom screw to show the keys.
+3. PICK a measure at ACROSS, UP and DEPTH.
+4. PICK how far back at SPEED.
+5. TURN the cube with the mouse or finger.
+6. WATCH the red point: the sound now.
+
+**CM-10 4D Face Ball**
+
+1. SET music to play into the meters.
+2. TURN the ball with the mouse or finger.
+3. WATCH the points go to their note.
+
+**CM-11 5D Vectors**
+
+1. SET sound to play into the meters.
+2. WATCH the red line: the sound now.
+3. WATCH the lines close up on steady sound.
+4. WATCH them spread when the sound changes.
+
+**CM-12 Examiner**
+
+1. SET sound to play into the meters.
+2. WATCH the ring: the last second of sound.
+3. WATCH PEAK, RMS and CREST in the list.
+4. WATCH CLIP: 0 means no full-scale samples.
+<!-- /made:use -->
+
 ## Controls
 
 The keys are put away. The bottom screw of a module shows them, and hides them again. The browser remembers the picks.
@@ -65,9 +155,130 @@ The keys are put away. The bottom screw of a module shows them, and hides them a
 | CM-9, CM-10 | Drag | turns the cube or the ball |
 | CM-11, CM-12 | (none) | |
 
+## Ins and outs
+
+<!-- made:io -->
+In: audio; out: nothing.
+
+It runs in the page of the XTM: no engine in the Audio Tap, so no MXL flow of its own.
+<!-- /made:io -->
+
 ## API
 
 The modules use no Tap API. They read the blocks that the XTM meters (`XtmAudioEngine.blockTaps`).
+
+## Hooks and handles
+
+<!-- made:hooks -->
+### Face
+
+<details>
+<summary>44 exports</summary>
+
+| Export | File | What it is |
+|---|---|---|
+| `const N` | [web/analysis.ts](web/analysis.ts) | The length of the main FFT, in samples. |
+| `const BANDS` | [web/analysis.ts](web/analysis.ts) | The number of spectrum bands. |
+| `const HZ` | [web/analysis.ts](web/analysis.ts) | The moments in each second. |
+| `const KEEP` | [web/analysis.ts](web/analysis.ts) | The number of moments kept: 214 s. |
+| `const RECENT` | [web/analysis.ts](web/analysis.ts) | The moments that most visualizers show: the last 10 s. |
+| `const F_LO` | [web/analysis.ts](web/analysis.ts) | The range of the bands, in Hz. |
+| `const SEC_MS` | [web/analysis.ts](web/analysis.ts) | The length of one moment of the long buffer, in ms (one second). |
+| `const span` | [web/analysis.ts](web/analysis.ts) | Gives the moments that a scatter at the speed `slow` shows, the oldest first: FULL the last 10 s, ×2 5 s … 1/4 40 s, LONG the seconds. |
+| `const live` | [web/analysis.ts](web/analysis.ts) | The one analysis for all the visualizers. |
+| `const PITCHES` | [web/analysis.ts](web/analysis.ts) | The names of the 12 pitch classes, from C. |
+| `const FIELDS` | [web/analysis.ts](web/analysis.ts) | The short name of each field (on a key or an axis) and its meaning (in its tooltip). |
+| `const Z_FIELDS` | [web/cloud.ts](web/cloud.ts) | The fields of the DEPTH keys. |
+| `const cloudFace` | [web/cloud.ts](web/cloud.ts) | Gives the face of CM-9 3D CLOUD (docs/MODULE-CONTRACT.md): its screen and keys. |
+| `class Cloud` | [web/cloud.ts](web/cloud.ts) | Draws CM-9 and handles its keys and its drag. |
+| `const ROWS` | [web/examiner.ts](web/examiner.ts) | The rows of the field table: id, label and tooltip. |
+| `const examinerFace` | [web/examiner.ts](web/examiner.ts) | Gives the face of CM-12 EXAMINER (docs/MODULE-CONTRACT.md): its screen and its field table. |
+| `class Examiner` | [web/examiner.ts](web/examiner.ts) | Draws CM-12 and fills its table. |
+| `const faceBallFace` | [web/faceball.ts](web/faceball.ts) | Gives the face of CM-10 4D FACE BALL (docs/MODULE-CONTRACT.md): its screen. |
+| `class FaceBall` | [web/faceball.ts](web/faceball.ts) | Draws CM-10 on its canvas while it shows. |
+| `fft(re, im)` | [web/fft.ts](web/fft.ts) | Calculates a radix-2 FFT in place (re and im have the same length, a power of two). |
+| `const X_FIELDS` | [web/graphs.ts](web/graphs.ts) | The fields of the ACROSS keys. |
+| `const Y_FIELDS` | [web/graphs.ts](web/graphs.ts) | The fields of the UP keys. |
+| `const graphsFace` | [web/graphs.ts](web/graphs.ts) | Gives the face of CM-8 2D GRAPHS (docs/MODULE-CONTRACT.md): its screen and keys. |
+| `class Graphs` | [web/graphs.ts](web/graphs.ts) | Draws CM-8 and handles its keys. |
+| `mountVisualizers(after)` | [web/index.ts](web/index.ts) | Builds the six modules and puts them after `after` (the data tab's eye). |
+| `const AXES` | [web/multivector.ts](web/multivector.ts) | The five fields, one on each axis. |
+| `const multiVectorFace` | [web/multivector.ts](web/multivector.ts) | Gives the face of CM-11 5D VECTORS (docs/MODULE-CONTRACT.md): its screen. |
+| `class MultiVector` | [web/multivector.ts](web/multivector.ts) | Draws CM-11 on its canvas. |
+| `theme(el)` | [web/screen.ts](web/screen.ts) | Gives the screen colours of the current theme. |
+| `const screenHtml` | [web/screen.ts](web/screen.ts) | Gives the HTML of a module's screen: the canvas `id`, behind the meter glass. |
+| `screenSize(cv)` | [web/screen.ts](web/screen.ts) | Gives the size in device px (max. 2×) of a canvas's box, or null when it has no size. |
+| `screen(cv, c)` | [web/screen.ts](web/screen.ts) | Sizes a canvas to its box (device px, max. 2×) and gives its context, cleared, or null when it has no size. |
+| `const LONG` | [web/speed.ts](web/speed.ts) | The LONG speed (1/360): one moment for each second, from live.seconds (one degree for each second on the sphere, one point for each second on the graphs). |
+| `const SLOWS` | [web/speed.ts](web/speed.ts) | The speeds of CM-8 and CM-9: how many times slower than FULL (×4 and ×2 faster, 1/2 and 1/4 slower, LONG). |
+| `const SPHERE_SLOWS` | [web/speed.ts](web/speed.ts) | The speeds of CM-13: also 1/16 and 1/32. |
+| `const slowLabel` | [web/speed.ts](web/speed.ts) | Gives the label of a speed key: ×4, ×2, FULL, 1/2 … |
+| `const spanWords` | [web/speed.ts](web/speed.ts) | Gives, in words, how far back a scatter at the speed `slow` goes. |
+| `const speedGroup` | [web/speed.ts](web/speed.ts) | Gives the SPEED key group of a scatter (CM-8, CM-9), with `data-viz-slow` on each key. |
+| `const HEATS` | [web/sphere.ts](web/sphere.ts) | The HEAT scales, from dark to bright. |
+| `const EXAGS` | [web/sphere.ts](web/sphere.ts) | The EXAG steps. |
+| `const sphereFace` | [web/sphere.ts](web/sphere.ts) | Gives the face of CM-13 SPHERE (docs/MODULE-CONTRACT.md): its screen and keys. |
+| `class Sphere` | [web/sphere.ts](web/sphere.ts) | Draws CM-13 and handles its keys and drags. |
+| `view3(x, y, z, yaw, pitch, cx, cy, s)` | [web/view3d.ts](web/view3d.ts) | Turns a 3D point by yaw (about y) and pitch (about x) and gives it in perspective: [sx, sy, depth]. |
+| `orbit(el)` | [web/view3d.ts](web/view3d.ts) | Lets a drag on a screen turn what it shows. |
+
+</details>
+
+`data-*` handles (the code looks for them): `data-rack-page`, `data-viz-3d`, `data-viz-mod`, `data-viz-row`, `data-viz-slow`, `data-viz-sphere`, `data-viz-x`, `data-viz-y`.
+
+`data-*` marks (the face writes them; the XTM's shell or CSS reads them): `data-rack-units`, `data-viz`.
+<!-- /made:hooks -->
+
+## Build with it
+
+<!-- made:build -->
+The example [docs/example.ts](docs/example.ts):
+
+```ts
+// The six visualizers on a page of the XTM, and the numbers behind them.
+import { live } from '../web/analysis';
+import { mountVisualizers } from '../web';
+
+const modules = mountVisualizers(document.querySelector('#first-module')!); // they stand after this element
+console.log(modules.map((m) => m.dataset.vizMod)); // sphere, 2d, 3d, 4d, 5d, examiner
+
+// 24 moments a second, while one of the modules is on the screen
+const canvas = document.querySelector('canvas')!;
+live.watch(canvas, () => {
+  const now = live.moments.at(-1); // each measure is 0 … 1
+  if (now?.live) console.log('loud', now.level, 'bright', now.bright, 'noisy', now.noisy);
+});
+```
+
+Build and test:
+
+```sh
+# the face, in the XTM
+git clone --recurse-submodules https://github.com/WardBeckSystems/XTM.WBSps.ca && cd XTM.WBSps.ca
+npm install && npx vite
+```
+<!-- /made:build -->
+
+## Reuse it
+
+<!-- made:reuse -->
+- **As a face**: the XTM mounts this repo as `Visualizers.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/views/data-stream-view.ts`):
+
+  ```ts
+  import { mountVisualizers } from '../../Visualizers.WBSps.ca/web';
+  ```
+- **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
+<!-- /made:reuse -->
+
+## Test
+
+<!-- made:test -->
+The tests and the procedure by hand: [TEST.md](TEST.md). From the XTM's folder:
+
+```sh
+node tools/module-test.mjs Visualizers.WBSps.ca
+```
+<!-- /made:test -->
 
 ## Files
 
@@ -91,8 +302,6 @@ The modules use no Tap API. They read the blocks that the XTM meters (`XtmAudioE
 | `test/module-test.json` | The checks for `tools/module-test.mjs` (see [TEST.md](TEST.md)) |
 
 SCANALYZERS also shows CM-10. It imports it through the XTM shell (`src/modules/faceball.ts`), not from this repo.
-
-Test procedure and link check: [TEST.md](TEST.md).
 
 ## Licence
 
