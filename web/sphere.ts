@@ -43,8 +43,15 @@ const HEAD = Math.PI / 4;
 const TILT = 0.42;
 /** The number of colour steps by level. Why: each step is one path, so fewer steps draw faster. */
 const LEVELS = 12;
-/** The number of fade steps by age. Why: see LEVELS. */
-const AGES = 4;
+/** The number of fade steps by age. Why: see LEVELS; 10 so the fast fade at the tail is smooth. */
+const AGES = 10;
+/**
+ * The part of one turn the history covers; the rest stays clear ahead of the play head (user, 2026-12-18: "a longer
+ * clear period, the sphere should only ever be 75%"). Why: the newest and the oldest never meet.
+ */
+const SPAN = 0.75;
+/** The part of the history after which it fades fast (user, 2026-12-18: "at 80% it should fade faster"). */
+const FADE_AT = 0.8;
 /** The localStorage key of the choices. */
 const KEY = 'xtm.viz.sphere';
 /** True when this window is the sphere popped out (POP). Why: the screen then fills the window. */
@@ -373,12 +380,13 @@ export class Sphere {
     const dot = Math.max(1, R / 110);
     let { xs, ys, pxs, pys } = this;
     const cols = this.cols();
-    const n = Math.min(cols, ms.length);
+    const span = Math.max(1, Math.floor(cols * SPAN));
+    const n = Math.min(span, ms.length);
     for (let i = 0; i < n; i++) {
       const mo = ms[i];
       const lon = this.head - ((i + spin) / cols) * 2 * Math.PI;
       const cl = Math.cos(lon), sl = Math.sin(lon);
-      const ageBin = Math.min(AGES - 1, Math.floor((i / cols) * AGES));
+      const ageBin = Math.min(AGES - 1, Math.floor((i / span) * AGES));
       for (let b = 0; b < BANDS; b++) {
         const lv = mo.bands[b];
         const r = 1 + lift * lv * lv;
@@ -438,7 +446,10 @@ export class Sphere {
     const paint = (side: number, k: number) => {
       for (let a = 0; a < AGES; a++) for (let l = 0; l < LEVELS; l++) {
         const v = (l + 0.5) / LEVELS;
-        alpha = k * (1 - (0.75 * a) / AGES) * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
+        // Slow fade to half over the first 80 % of the history, then fast to nothing.
+        const f = (a + 0.5) / AGES;
+        const age = f < FADE_AT ? 1 - (0.5 * f) / FADE_AT : 0.5 * (1 - (f - FADE_AT) / (1 - FADE_AT));
+        alpha = k * age * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
         put(bins[(side * AGES + a) * LEVELS + l], scale ? colour(scale, v) : l >= LEVELS - 2 ? c.hot : c.ink, lw);
       }
       // The play head.
