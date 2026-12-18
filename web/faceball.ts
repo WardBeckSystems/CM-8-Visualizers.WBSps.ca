@@ -108,10 +108,12 @@ export class FaceBall {
     RIM_OF.forEach((rim, pc) => {
       const l = this.lit[pc];
       if (l < 0.01) return;
-      const z = P(FACE_OF[pc])[2];
-      g.globalAlpha = l * l * (z > 0 ? 0.55 : 0.2);
+      const [fx, fy, z] = P(FACE_OF[pc]);
+      // it shows up more and it grows (user, 2026-12-17): brighter, and swollen out from its centre, as it holds
+      const grow = 1 + 0.35 * l;
+      g.globalAlpha = Math.min(0.85, l * (z > 0 ? 0.8 : 0.3));
       g.beginPath();
-      rim.forEach((i, k) => (k ? g.lineTo(pv[i][0], pv[i][1]) : g.moveTo(pv[i][0], pv[i][1])));
+      rim.forEach((i, k) => { const x = fx + (pv[i][0] - fx) * grow, y = fy + (pv[i][1] - fy) * grow; if (k) g.lineTo(x, y); else g.moveTo(x, y); });
       g.closePath();
       g.fill();
     });
@@ -129,7 +131,14 @@ export class FaceBall {
     // Name the near pentagons.
     g.globalAlpha = 1; g.fillStyle = c.grid; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.font = `700 ${Math.round(w / 24)}px ui-monospace, monospace`;
-    FACE_OF.forEach((f, pc) => { const p = P(f); if (p[2] > 0.1) g.fillText(PITCHES[pc], p[0], p[1]); });
+    FACE_OF.forEach((f, pc) => {
+      const p = P(f), l = this.lit[pc];
+      if (p[2] <= 0.1) return;
+      // a lit face's name grows and brightens with it
+      g.font = `700 ${Math.round((w / 24) * (1 + 0.6 * l))}px ui-monospace, monospace`;
+      g.fillStyle = l > 0.05 ? c.ink : c.grid;
+      g.fillText(PITCHES[pc], p[0], p[1]);
+    });
     const ms = live.moments, o = Math.max(0, ms.length - RECENT), n = ms.length - o;
     const pts: [number, number, number, number][] = [];
     for (let i = 0; i < n; i++) {
