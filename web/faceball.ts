@@ -55,6 +55,16 @@ function solid(): { verts: V3[]; edges: [number, number][]; pentagons: V3[] } {
 const SOLID = solid();
 /** The pentagon of each pitch class (C, G, D, A … round the fifths). Why: each moment moves to the pentagon of its pitch class. */
 const FACE_OF = Array.from({ length: 12 }, (_, pc) => SOLID.pentagons[(pc * 7) % 12]);
+/** The five corners of each pitch class's pentagon, in order round it. Why: a held note fills its face. */
+const RIM_OF = FACE_OF.map((f) => {
+  const five = SOLID.verts.map((v, i) => [d2(v, f), i] as [number, number]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(([, i]) => i);
+  // order them round the centre: angles in the plane of the face
+  const u = norm(sub(SOLID.verts[five[0]], f)), w = norm([f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]);
+  const ang = (i: number) => { const d = sub(SOLID.verts[i], f); return Math.atan2(d[0] * w[0] + d[1] * w[1] + d[2] * w[2], d[0] * u[0] + d[1] * u[1] + d[2] * u[2]); };
+  return five.sort((a, b) => ang(a) - ang(b));
+});
+/** How long a note must hold to light its face fully, and how long the light takes to go, in s. */
+const LIGHT_UP_S = 1.5, FADE_OUT_S = 2;
 
 /** Gives the face of CM-10 4D FACE BALL (docs/MODULE-CONTRACT.md): its screen. Why: index.ts and SCANALYZERS put it in their racks. */
 export const faceBallFace = (): string =>
@@ -64,17 +74,20 @@ export const faceBallFace = (): string =>
 export class FaceBall {
   private o;
   private last = 0;
+  /** How lit each pitch class's face is, 0 … 1: it grows while its note holds and fades when it stops. */
+  private lit = new Array<number>(12).fill(0);
 
   /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
   constructor(private cv: HTMLCanvasElement) {
     this.o = orbit(cv);
-    cv.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal. Drag to turn it';
+    cv.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. Drag to turn it';
     live.watch(cv, (now) => this.draw(now));
   }
 
   /** Draws the solid, the names of the near pentagons and the last 10 s of moments. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
-    this.o.tick(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
+    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    this.o.tick(dt);
     this.last = now;
     const c = theme(this.cv);
     const s = screen(this.cv, c);
@@ -83,6 +96,26 @@ export class FaceBall {
     const S = Math.min(w, h) * 0.4, cx = w / 2, cy = h / 2;
     const P = (v: V3) => view3(v[0], v[1], v[2], this.o.yaw, this.o.pitch, cx, cy, S);
     const pv = SOLID.verts.map(P);
+    // A held note lights its face (user, 2026-12-17: "when the note happens for a long time and then it fades out … so
+    // the face lights up with the note"): the face of the newest moment's pitch class grows as long as it is tonal,
+    // the others fade.
+    const ms0 = live.moments, now0 = ms0[ms0.length - 1];
+    const held = now0?.live ? now0.pc : -1, hold = now0?.live ? Math.min(1, Math.max(0, (now0.clarity - 1 / 12) / 0.35)) : 0;
+    for (let pc = 0; pc < 12; pc++) {
+      this.lit[pc] = pc === held && hold > 0 ? Math.min(hold, this.lit[pc] + dt / LIGHT_UP_S) : Math.max(0, this.lit[pc] - dt / FADE_OUT_S);
+    }
+    g.fillStyle = c.hot;
+    RIM_OF.forEach((rim, pc) => {
+      const l = this.lit[pc];
+      if (l < 0.01) return;
+      const z = P(FACE_OF[pc])[2];
+      g.globalAlpha = l * l * (z > 0 ? 0.55 : 0.2);
+      g.beginPath();
+      rim.forEach((i, k) => (k ? g.lineTo(pv[i][0], pv[i][1]) : g.moveTo(pv[i][0], pv[i][1])));
+      g.closePath();
+      g.fill();
+    });
+    g.globalAlpha = 1;
     // The far edges are faint, the near edges are plain.
     for (const near of [false, true]) {
       g.strokeStyle = c.grid; g.lineWidth = near ? 1.5 : 1; g.globalAlpha = near ? 1 : 0.45;
