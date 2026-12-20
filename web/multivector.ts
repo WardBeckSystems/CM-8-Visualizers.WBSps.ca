@@ -23,38 +23,38 @@ export const multiVectorFace = (): string =>
 export class MultiVector {
   /** Writes the tooltip and registers the draw. Why: mountVisualizers makes it once. */
   constructor(private cv: HTMLCanvasElement) {
-    cv.title = 'Five measures of each moment on five axes, a line a moment, the last 3 s: ' + AXES.map((a) => FIELDS[a].title).join(' · ');
+    cv.title = 'Five measures of each moment on five axes, a line a moment, the last 3 s: ' + AXES.map((field) => FIELDS[field].title).join(' · ');
     live.watch(cv, () => this.draw());
   }
 
   /** Draws the five axes and one line for each moment. Why: the analysis loop calls it for each frame. */
   private draw(): void {
-    const c = theme(this.cv);
-    const s = screen(this.cv, c);
-    if (!s) return;
-    const { g, w, h } = s;
-    const padX = w * 0.1, top = h * 0.05, bot = h * 0.1;
-    const X = (i: number) => padX + (i * (w - 2 * padX)) / (AXES.length - 1);
-    const Y = (v: number) => h - bot - v * (h - top - bot);
-    g.strokeStyle = c.grid; g.lineWidth = 1;
-    g.beginPath();
-    AXES.forEach((_, i) => { g.moveTo(X(i), Y(0)); g.lineTo(X(i), Y(1)); });
-    g.stroke();
-    g.fillStyle = c.grid; g.textAlign = 'center';
-    g.font = `700 ${Math.round(Math.min(w / 18, bot * 0.5))}px ui-monospace, monospace`;
-    AXES.forEach((a, i) => g.fillText(FIELDS[a].label, X(i), h - bot * 0.3));
-    const ms = live.moments, n = ms.length;
-    g.lineWidth = Math.max(1, w / 300);
-    for (let i = Math.max(0, n - SHOW); i < n; i++) {
-      const m = ms[i];
-      if (!m.live) continue;
-      const age = (n - 1 - i) / SHOW;
-      g.globalAlpha = 0.08 + 0.92 * (1 - age) ** 3;
-      g.strokeStyle = age < 0.02 ? c.hot : c.ink;
-      g.beginPath();
-      AXES.forEach((a, k) => (k ? g.lineTo(X(k), Y(m[a])) : g.moveTo(X(k), Y(m[a]))));
-      g.stroke();
+    const colours = theme(this.cv);
+    const sized = screen(this.cv, colours);
+    if (!sized) return;
+    const { g: context, w: width, h: height } = sized;
+    const sidePadding = width * 0.1, top = height * 0.05, bottom = height * 0.1;
+    const horizontal = (axisIndex: number) => sidePadding + (axisIndex * (width - 2 * sidePadding)) / (AXES.length - 1);
+    const vertical = (level: number) => height - bottom - level * (height - top - bottom);
+    context.strokeStyle = colours.grid; context.lineWidth = 1;
+    context.beginPath();
+    AXES.forEach((_, axisIndex) => { context.moveTo(horizontal(axisIndex), vertical(0)); context.lineTo(horizontal(axisIndex), vertical(1)); });
+    context.stroke();
+    context.fillStyle = colours.grid; context.textAlign = 'center';
+    context.font = `700 ${Math.round(Math.min(width / 18, bottom * 0.5))}px ui-monospace, monospace`;
+    AXES.forEach((field, axisIndex) => context.fillText(FIELDS[field].label, horizontal(axisIndex), height - bottom * 0.3));
+    const moments = live.moments, momentCount = moments.length;
+    context.lineWidth = Math.max(1, width / 300);
+    for (let momentIndex = Math.max(0, momentCount - SHOW); momentIndex < momentCount; momentIndex++) {
+      const moment = moments[momentIndex];
+      if (!moment.live) continue;
+      const age = (momentCount - 1 - momentIndex) / SHOW;
+      context.globalAlpha = 0.08 + 0.92 * (1 - age) ** 3;
+      context.strokeStyle = age < 0.02 ? colours.hot : colours.ink;
+      context.beginPath();
+      AXES.forEach((field, axisIndex) => (axisIndex ? context.lineTo(horizontal(axisIndex), vertical(moment[field])) : context.moveTo(horizontal(axisIndex), vertical(moment[field]))));
+      context.stroke();
     }
-    g.globalAlpha = 1;
+    context.globalAlpha = 1;
   }
 }

@@ -7,26 +7,26 @@
  * When released, it turns slowly by itself. The newest point glows. The past fades and gets smaller.
  * Why: the user asked for it (user, 2026-12-05: "the cloud needs to be able to pick the axis"). Used by: index.ts.
  */
-import { live, theme, screen, view3, orbit, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
-import { X_FIELDS, Y_FIELDS } from './graphs';
+import { live, theme, screen, projectPoint, orbit, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
+import { ACROSS_FIELDS, UP_FIELDS } from './graphs';
 import { module } from '../../src/modules/wbs-module';
 
-export { X_FIELDS, Y_FIELDS };
+export { ACROSS_FIELDS, UP_FIELDS };
 /** The fields of the DEPTH keys. Why: the third axis has its own list. */
-export const Z_FIELDS: Field[] = ['noisy', 'wide', 'flux', 'clarity'];
+export const DEPTH_FIELDS: Field[] = ['noisy', 'wide', 'flux', 'clarity'];
 /** The localStorage key of the picks. Why: the face opens with the last picks. */
 const KEY = 'xtm.viz.3d';
 
 /** The 12 edges of the cube, as pairs of corner indices. Why: the frame draws the cube. */
 const EDGES: [number, number][] = [[0, 1], [1, 3], [3, 2], [2, 0], [4, 5], [5, 7], [7, 6], [6, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
 /** The 8 corners of the cube (±1). Why: see EDGES. */
-const CORNERS = Array.from({ length: 8 }, (_, i) => [i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1]);
+const CORNERS = Array.from({ length: 8 }, (_, cornerIndex) => [cornerIndex & 1 ? 1 : -1, cornerIndex & 2 ? 1 : -1, cornerIndex & 4 ? 1 : -1]);
 
 /** Gives the face of CM-9 3D CLOUD (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
 export const cloudFace = (): string =>
   module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
-    groups: ([['x', 'ACROSS', X_FIELDS], ['y', 'UP', Y_FIELDS], ['z', 'DEPTH', Z_FIELDS]] as const).map(([a, title, fs]) =>
-      ({ title: title as string, cols: 4, keys: fs.map((f) => ({ label: FIELDS[f].label, title: FIELDS[f].title, attrs: { 'data-viz-3d': `${a}:${f}` } as Record<string, string> })) })).concat(speedGroup()) });
+    groups: ([['x', 'ACROSS', ACROSS_FIELDS], ['y', 'UP', UP_FIELDS], ['z', 'DEPTH', DEPTH_FIELDS]] as const).map(([axis, title, fields]) =>
+      ({ title: title as string, cols: 4, keys: fields.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attrs: { 'data-viz-3d': `${axis}:${field}` } as Record<string, string> })) })).concat(speedGroup()) });
 
 /** Draws CM-9 and handles its keys and its drag. Why: one object for the module. */
 export class Cloud {
@@ -39,17 +39,17 @@ export class Cloud {
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     this.o = orbit(cv);
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-      if (X_FIELDS.includes(s.x)) this.ax.x = s.x;
-      if (Y_FIELDS.includes(s.y)) this.ax.y = s.y;
-      if (Z_FIELDS.includes(s.z)) this.ax.z = s.z;
-      if (SLOWS.includes(s.slow)) this.slow = s.slow;
+      const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+      if (ACROSS_FIELDS.includes(saved.x)) this.ax.x = saved.x;
+      if (UP_FIELDS.includes(saved.y)) this.ax.y = saved.y;
+      if (DEPTH_FIELDS.includes(saved.z)) this.ax.z = saved.z;
+      if (SLOWS.includes(saved.slow)) this.slow = saved.slow;
     } catch {}
-    mod.addEventListener('click', (e) => {
-      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-3d], [data-viz-slow]');
-      if (!k) return;
-      if (k.dataset.vizSlow) this.slow = Number(k.dataset.vizSlow);
-      else { const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field]; this.ax[a] = f; }
+    mod.addEventListener('click', (clickEvent) => {
+      const keyElement = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-viz-3d], [data-viz-slow]');
+      if (!keyElement) return;
+      if (keyElement.dataset.vizSlow) this.slow = Number(keyElement.dataset.vizSlow);
+      else { const [axis, field] = keyElement.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field]; this.ax[axis] = field; }
       try { localStorage.setItem(KEY, JSON.stringify({ ...this.ax, slow: this.slow })); } catch {}
       this.keys();
     });
@@ -59,58 +59,58 @@ export class Cloud {
 
   /** Lights the picked keys and writes the canvas tooltip. Why: after each pick. */
   private keys(): void {
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-slow]').forEach((k) => {
-      const on = Number(k.dataset.vizSlow) === this.slow;
-      k.classList.toggle('active', on);
-      k.setAttribute('aria-pressed', String(on));
+    this.mod.querySelectorAll<HTMLElement>('[data-viz-slow]').forEach((keyElement) => {
+      const on = Number(keyElement.dataset.vizSlow) === this.slow;
+      keyElement.classList.toggle('active', on);
+      keyElement.setAttribute('aria-pressed', String(on));
     });
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-3d]').forEach((k) => {
-      const [a, f] = k.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
-      const on = this.ax[a] === f;
-      k.classList.toggle('active', on);
-      k.setAttribute('aria-pressed', String(on));
+    this.mod.querySelectorAll<HTMLElement>('[data-viz-3d]').forEach((keyElement) => {
+      const [axis, field] = keyElement.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
+      const on = this.ax[axis] === field;
+      keyElement.classList.toggle('active', on);
+      keyElement.setAttribute('aria-pressed', String(on));
     });
-    const { x, y, z } = this.ax;
-    this.cv.title = `The last ${spanWords(this.slow)} as a cloud, a point a moment: across, ${FIELDS[x].title}; up, ${FIELDS[y].title}; in depth, ${FIELDS[z].title}. Drag to turn it`;
+    const { x: acrossField, y: upField, z: depthField } = this.ax;
+    this.cv.title = `The last ${spanWords(this.slow)} as a cloud, a point a moment: across, ${FIELDS[acrossField].title}; up, ${FIELDS[upField].title}; in depth, ${FIELDS[depthField].title}. Drag to turn it`;
   }
 
   /** Draws the cube, the axis labels and the points, the far points first. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
     this.o.tick(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
     this.last = now;
-    const c = theme(this.cv);
-    const s = screen(this.cv, c);
-    if (!s) return;
-    const { g, w, h } = s;
-    const S = Math.min(w, h) * 0.22, cx = w / 2, cy = h / 2;
-    const P = (x: number, y: number, z: number) => view3(x, y, z, this.o.yaw, this.o.pitch, cx, cy, S);
-    g.strokeStyle = c.grid; g.lineWidth = 1;
-    g.beginPath();
-    for (const [a, b] of EDGES) { const p = P(...(CORNERS[a] as [number, number, number])), q = P(...(CORNERS[b] as [number, number, number])); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); }
-    g.stroke();
-    g.fillStyle = c.grid;
-    g.font = `700 ${Math.round(w / 26)}px ui-monospace, monospace`;
-    g.textAlign = 'center';
-    const lab = (t: string, x: number, y: number, z: number) => { const p = P(x, y, z); g.fillText(t, p[0], p[1]); };
-    const { x: fx, y: fy, z: fz } = this.ax;
-    lab(FIELDS[fx].label, 0, -1.25, 1); lab(FIELDS[fy].label, -1.25, 0, 1); lab(FIELDS[fz].label, 1.25, -1, 0);
-    const ms = span(this.slow), o = 0, n = ms.length;
-    const pts: [number, number, number, number][] = [];
-    for (let i = 0; i < n; i++) {
-      const m = ms[o + i];
-      if (!m.live) continue;
-      const p = P(m[fx] * 2 - 1, m[fy] * 2 - 1, m[fz] * 2 - 1);
-      pts.push([p[0], p[1], p[2], (n - 1 - i) / n]);
+    const colours = theme(this.cv);
+    const sized = screen(this.cv, colours);
+    if (!sized) return;
+    const { g: context, w: width, h: height } = sized;
+    const cubeScale = Math.min(width, height) * 0.22, centreHorizontal = width / 2, centreVertical = height / 2;
+    const project = (horizontal: number, vertical: number, depth: number) => projectPoint(horizontal, vertical, depth, this.o.yaw, this.o.pitch, centreHorizontal, centreVertical, cubeScale);
+    context.strokeStyle = colours.grid; context.lineWidth = 1;
+    context.beginPath();
+    for (const [fromCorner, toCorner] of EDGES) { const fromPoint = project(...(CORNERS[fromCorner] as [number, number, number])), toPoint = project(...(CORNERS[toCorner] as [number, number, number])); context.moveTo(fromPoint[0], fromPoint[1]); context.lineTo(toPoint[0], toPoint[1]); }
+    context.stroke();
+    context.fillStyle = colours.grid;
+    context.font = `700 ${Math.round(width / 26)}px ui-monospace, monospace`;
+    context.textAlign = 'center';
+    const label = (text: string, horizontal: number, vertical: number, depth: number) => { const point = project(horizontal, vertical, depth); context.fillText(text, point[0], point[1]); };
+    const { x: acrossField, y: upField, z: depthField } = this.ax;
+    label(FIELDS[acrossField].label, 0, -1.25, 1); label(FIELDS[upField].label, -1.25, 0, 1); label(FIELDS[depthField].label, 1.25, -1, 0);
+    const moments = span(this.slow), offset = 0, momentCount = moments.length;
+    const points: [number, number, number, number][] = [];
+    for (let momentIndex = 0; momentIndex < momentCount; momentIndex++) {
+      const moment = moments[offset + momentIndex];
+      if (!moment.live) continue;
+      const point = project(moment[acrossField] * 2 - 1, moment[upField] * 2 - 1, moment[depthField] * 2 - 1);
+      points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount]);
     }
-    pts.sort((a, b) => a[2] - b[2]);
-    const r = Math.max(1.5, w / 150);
-    for (const [x, y, z, age] of pts) {
-      const k = (1 - age) * (0.6 + 0.4 * (z + 1.7) / 3.4);
-      g.globalAlpha = 0.12 + 0.88 * k * k;
-      g.fillStyle = age < 0.02 ? c.hot : c.ink;
-      const rr = r * (0.6 + 0.8 * (1 - age));
-      g.fillRect(x - rr / 2, y - rr / 2, rr, rr);
+    points.sort((first, second) => first[2] - second[2]);
+    const pointSize = Math.max(1.5, width / 150);
+    for (const [horizontal, vertical, depth, age] of points) {
+      const nearness = (1 - age) * (0.6 + 0.4 * (depth + 1.7) / 3.4);
+      context.globalAlpha = 0.12 + 0.88 * nearness * nearness;
+      context.fillStyle = age < 0.02 ? colours.hot : colours.ink;
+      const size = pointSize * (0.6 + 0.8 * (1 - age));
+      context.fillRect(horizontal - size / 2, vertical - size / 2, size, size);
     }
-    g.globalAlpha = 1;
+    context.globalAlpha = 1;
   }
 }

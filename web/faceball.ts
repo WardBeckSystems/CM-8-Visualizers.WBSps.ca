@@ -10,61 +10,61 @@
  * The code makes the solid (no table), as solid.mjs does: it truncates a regular icosahedron (each of its 12 vertices
  * becomes a pentagon, each of its 30 edges gives two vertices: 60). The edges are the pairs at the shortest distance
  * (90). V − E + F = 60 − 90 + 32 = 2.
- * Why: one file for each module. Used by: index.ts, the XTM src/modules/faceball.ts (for SCANALYZERS).
+ * Why: one file for each module. Used by: index.ts, the XTM (Ward-Beck XTM console) src/modules/faceball.ts (for SCANALYZERS).
  */
-import { live, RECENT, theme, screen, view3, orbit, PITCHES, screenHtml } from './analysis';
+import { live, RECENT, theme, screen, projectPoint, orbit, PITCHES, screenHtml } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
-/** A 3D vector. */
-type V3 = [number, number, number];
+/** A 3D (three-dimensional) vector. */
+type Vector3 = [number, number, number];
 /** The golden ratio. Why: the vertices of an icosahedron use it. */
-const PHI = (1 + Math.sqrt(5)) / 2;
-/** Gives a − b. */
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-/** Gives the squared distance from a to b. */
-const d2 = (a: V3, b: V3) => { const d = sub(a, b); return d[0] * d[0] + d[1] * d[1] + d[2] * d[2]; };
-/** Gives a with the length 1. */
-const norm = (a: V3): V3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const GOLDEN_RATIO = (1 + Math.sqrt(5)) / 2;
+/** Gives first − second. */
+const subtract = (first: Vector3, second: Vector3): Vector3 => [first[0] - second[0], first[1] - second[1], first[2] - second[2]];
+/** Gives the squared distance from first to second. */
+const squaredDistance = (first: Vector3, second: Vector3) => { const difference = subtract(first, second); return difference[0] * difference[0] + difference[1] * difference[1] + difference[2] * difference[2]; };
+/** Gives the vector with the length 1. */
+const normalize = (vector: Vector3): Vector3 => { const length = Math.hypot(...vector) || 1; return [vector[0] / length, vector[1] / length, vector[2] / length]; };
 
 /** Makes the truncated icosahedron: its 60 vertices, its 90 edges and its 12 pentagon centres in circle-of-fifths order. Why: SOLID is made once from it. */
-function solid(): { verts: V3[]; edges: [number, number][]; pentagons: V3[] } {
-  const ico: V3[] = [];
-  for (const s of [1, -1]) for (const t of [1, -1]) ico.push([0, s, t * PHI], [s, t * PHI, 0], [t * PHI, 0, s]);
-  const verts: V3[] = [];
-  for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) {
-    if (Math.abs(d2(ico[i], ico[j]) - 4) > 1e-9) continue; // An icosahedron edge (length 2).
-    const a = ico[i], b = ico[j];
-    verts.push([a[0] + (b[0] - a[0]) / 3, a[1] + (b[1] - a[1]) / 3, a[2] + (b[2] - a[2]) / 3],
-      [a[0] + (2 * (b[0] - a[0])) / 3, a[1] + (2 * (b[1] - a[1])) / 3, a[2] + (2 * (b[2] - a[2])) / 3]);
+function solid(): { verts: Vector3[]; edges: [number, number][]; pentagons: Vector3[] } {
+  const icosahedron: Vector3[] = [];
+  for (const firstSign of [1, -1]) for (const secondSign of [1, -1]) icosahedron.push([0, firstSign, secondSign * GOLDEN_RATIO], [firstSign, secondSign * GOLDEN_RATIO, 0], [secondSign * GOLDEN_RATIO, 0, firstSign]);
+  const vertices: Vector3[] = [];
+  for (let firstIndex = 0; firstIndex < 12; firstIndex++) for (let secondIndex = firstIndex + 1; secondIndex < 12; secondIndex++) {
+    if (Math.abs(squaredDistance(icosahedron[firstIndex], icosahedron[secondIndex]) - 4) > 1e-9) continue; // An icosahedron edge (length 2).
+    const first = icosahedron[firstIndex], second = icosahedron[secondIndex];
+    vertices.push([first[0] + (second[0] - first[0]) / 3, first[1] + (second[1] - first[1]) / 3, first[2] + (second[2] - first[2]) / 3],
+      [first[0] + (2 * (second[0] - first[0])) / 3, first[1] + (2 * (second[1] - first[1])) / 3, first[2] + (2 * (second[2] - first[2])) / 3]);
   }
-  const R = Math.hypot(...verts[0]);
-  const vs = verts.map((v) => [v[0] / R, v[1] / R, v[2] / R] as V3);
-  const e2 = d2(vs[0], vs.reduce((m, v, i) => (i && d2(vs[0], v) < d2(vs[0], m) ? v : m), vs[1]));
+  const radius = Math.hypot(...vertices[0]);
+  const unitVertices = vertices.map((vertex) => [vertex[0] / radius, vertex[1] / radius, vertex[2] / radius] as Vector3);
+  const edgeSquared = squaredDistance(unitVertices[0], unitVertices.reduce((nearest, vertex, vertexIndex) => (vertexIndex && squaredDistance(unitVertices[0], vertex) < squaredDistance(unitVertices[0], nearest) ? vertex : nearest), unitVertices[1]));
   const edges: [number, number][] = [];
-  for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) if (Math.abs(d2(vs[i], vs[j]) - e2) < 1e-6) edges.push([i, j]);
+  for (let firstIndex = 0; firstIndex < unitVertices.length; firstIndex++) for (let secondIndex = firstIndex + 1; secondIndex < unitVertices.length; secondIndex++) if (Math.abs(squaredDistance(unitVertices[firstIndex], unitVertices[secondIndex]) - edgeSquared) < 1e-6) edges.push([firstIndex, secondIndex]);
   // The pentagons in circle-of-fifths order: start at the top, then each next is the nearest neighbour not used.
-  const centres = ico.map(norm);
-  const order: V3[] = [centres.reduce((m, v) => (v[1] > m[1] ? v : m))];
+  const centres = icosahedron.map(normalize);
+  const order: Vector3[] = [centres.reduce((highest, centre) => (centre[1] > highest[1] ? centre : highest))];
   while (order.length < 12) {
-    const at = order[order.length - 1];
-    order.push(centres.filter((v) => !order.includes(v)).reduce((m, v) => (d2(at, v) < d2(at, m) ? v : m)));
+    const last = order[order.length - 1];
+    order.push(centres.filter((centre) => !order.includes(centre)).reduce((nearest, centre) => (squaredDistance(last, centre) < squaredDistance(last, nearest) ? centre : nearest)));
   }
-  return { verts: vs, edges, pentagons: order };
+  return { verts: unitVertices, edges, pentagons: order };
 }
 /** The solid, made once. Why: each frame draws it. */
 const SOLID = solid();
 /** The pentagon of each pitch class (C, G, D, A … round the fifths). Why: each moment moves to the pentagon of its pitch class. */
-const FACE_OF = Array.from({ length: 12 }, (_, pc) => SOLID.pentagons[(pc * 7) % 12]);
+const FACE_OF = Array.from({ length: 12 }, (_, pitchClass) => SOLID.pentagons[(pitchClass * 7) % 12]);
 /** The five corners of each pitch class's pentagon, in order round it. Why: a held note fills its face. */
-const RIM_OF = FACE_OF.map((f) => {
-  const five = SOLID.verts.map((v, i) => [d2(v, f), i] as [number, number]).sort((a, b) => a[0] - b[0]).slice(0, 5).map(([, i]) => i);
+const RIM_OF = FACE_OF.map((face) => {
+  const five = SOLID.verts.map((vertex, vertexIndex) => [squaredDistance(vertex, face), vertexIndex] as [number, number]).sort((first, second) => first[0] - second[0]).slice(0, 5).map(([, vertexIndex]) => vertexIndex);
   // order them round the centre: angles in the plane of the face
-  const u = norm(sub(SOLID.verts[five[0]], f)), w = norm([f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]);
-  const ang = (i: number) => { const d = sub(SOLID.verts[i], f); return Math.atan2(d[0] * w[0] + d[1] * w[1] + d[2] * w[2], d[0] * u[0] + d[1] * u[1] + d[2] * u[2]); };
-  return five.sort((a, b) => ang(a) - ang(b));
+  const firstAxis = normalize(subtract(SOLID.verts[five[0]], face)), secondAxis = normalize([face[1] * firstAxis[2] - face[2] * firstAxis[1], face[2] * firstAxis[0] - face[0] * firstAxis[2], face[0] * firstAxis[1] - face[1] * firstAxis[0]]);
+  const angleOf = (vertexIndex: number) => { const offset = subtract(SOLID.verts[vertexIndex], face); return Math.atan2(offset[0] * secondAxis[0] + offset[1] * secondAxis[1] + offset[2] * secondAxis[2], offset[0] * firstAxis[0] + offset[1] * firstAxis[1] + offset[2] * firstAxis[2]); };
+  return five.sort((first, second) => angleOf(first) - angleOf(second));
 });
-/** How long a note must hold to light its face fully, and how long the light takes to go, in s. */
-const LIGHT_UP_S = 1.5, FADE_OUT_S = 2;
+/** How long a note must hold to light its face fully, and how long the light takes to go, in seconds. */
+const LIGHT_UP_SECONDS = 1.5, FADE_OUT_SECONDS = 2;
 
 /** Gives the face of CM-10 4D FACE BALL (docs/MODULE-CONTRACT.md): its screen. Why: index.ts and SCANALYZERS put it in their racks. */
 export const faceBallFace = (): string =>
@@ -84,83 +84,83 @@ export class FaceBall {
     live.watch(cv, (now) => this.draw(now));
   }
 
-  /** Draws the solid, the names of the near pentagons and the last 10 s of moments. Why: the analysis loop calls it for each frame. */
+  /** Draws the solid, the names of the near pentagons and the last 10 seconds of moments. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
-    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
-    this.o.tick(dt);
+    const elapsedSeconds = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    this.o.tick(elapsedSeconds);
     this.last = now;
-    const c = theme(this.cv);
-    const s = screen(this.cv, c);
-    if (!s) return;
-    const { g, w, h } = s;
-    const S = Math.min(w, h) * 0.4, cx = w / 2, cy = h / 2;
-    const P = (v: V3) => view3(v[0], v[1], v[2], this.o.yaw, this.o.pitch, cx, cy, S);
-    const pv = SOLID.verts.map(P);
+    const colours = theme(this.cv);
+    const sized = screen(this.cv, colours);
+    if (!sized) return;
+    const { g: context, w: width, h: height } = sized;
+    const ballScale = Math.min(width, height) * 0.4, centreHorizontal = width / 2, centreVertical = height / 2;
+    const project = (point: Vector3) => projectPoint(point[0], point[1], point[2], this.o.yaw, this.o.pitch, centreHorizontal, centreVertical, ballScale);
+    const projected = SOLID.verts.map(project);
     // A held note lights its face (user, 2026-12-17: "when the note happens for a long time and then it fades out … so
     // the face lights up with the note"): the face of the newest moment's pitch class grows as long as it is tonal,
     // the others fade.
-    const ms0 = live.moments, now0 = ms0[ms0.length - 1];
-    const held = now0?.live ? now0.pc : -1, hold = now0?.live ? Math.min(1, Math.max(0, (now0.clarity - 1 / 12) / 0.35)) : 0;
-    for (let pc = 0; pc < 12; pc++) {
-      this.lit[pc] = pc === held && hold > 0 ? Math.min(hold, this.lit[pc] + dt / LIGHT_UP_S) : Math.max(0, this.lit[pc] - dt / FADE_OUT_S);
+    const recentMoments = live.moments, newest = recentMoments[recentMoments.length - 1];
+    const heldPitchClass = newest?.live ? newest.pc : -1, hold = newest?.live ? Math.min(1, Math.max(0, (newest.clarity - 1 / 12) / 0.35)) : 0;
+    for (let pitchClass = 0; pitchClass < 12; pitchClass++) {
+      this.lit[pitchClass] = pitchClass === heldPitchClass && hold > 0 ? Math.min(hold, this.lit[pitchClass] + elapsedSeconds / LIGHT_UP_SECONDS) : Math.max(0, this.lit[pitchClass] - elapsedSeconds / FADE_OUT_SECONDS);
     }
-    g.fillStyle = c.hot;
-    RIM_OF.forEach((rim, pc) => {
-      const l = this.lit[pc];
-      if (l < 0.01) return;
-      const [fx, fy, z] = P(FACE_OF[pc]);
+    context.fillStyle = colours.hot;
+    RIM_OF.forEach((rim, pitchClass) => {
+      const light = this.lit[pitchClass];
+      if (light < 0.01) return;
+      const [faceHorizontal, faceVertical, depth] = project(FACE_OF[pitchClass]);
       // it shows up more and it grows (user, 2026-12-17): brighter, and swollen out from its centre, as it holds
-      const grow = 1 + 0.35 * l;
-      g.globalAlpha = Math.min(0.85, l * (z > 0 ? 0.8 : 0.3));
-      g.beginPath();
-      rim.forEach((i, k) => { const x = fx + (pv[i][0] - fx) * grow, y = fy + (pv[i][1] - fy) * grow; if (k) g.lineTo(x, y); else g.moveTo(x, y); });
-      g.closePath();
-      g.fill();
+      const grow = 1 + 0.35 * light;
+      context.globalAlpha = Math.min(0.85, light * (depth > 0 ? 0.8 : 0.3));
+      context.beginPath();
+      rim.forEach((vertexIndex, cornerIndex) => { const horizontal = faceHorizontal + (projected[vertexIndex][0] - faceHorizontal) * grow, vertical = faceVertical + (projected[vertexIndex][1] - faceVertical) * grow; if (cornerIndex) context.lineTo(horizontal, vertical); else context.moveTo(horizontal, vertical); });
+      context.closePath();
+      context.fill();
     });
-    g.globalAlpha = 1;
+    context.globalAlpha = 1;
     // The far edges are faint, the near edges are plain.
     for (const near of [false, true]) {
-      g.strokeStyle = c.grid; g.lineWidth = near ? 1.5 : 1; g.globalAlpha = near ? 1 : 0.45;
-      g.beginPath();
-      for (const [a, b] of SOLID.edges) {
-        if ((pv[a][2] + pv[b][2] > 0) !== near) continue;
-        g.moveTo(pv[a][0], pv[a][1]); g.lineTo(pv[b][0], pv[b][1]);
+      context.strokeStyle = colours.grid; context.lineWidth = near ? 1.5 : 1; context.globalAlpha = near ? 1 : 0.45;
+      context.beginPath();
+      for (const [fromVertex, toVertex] of SOLID.edges) {
+        if ((projected[fromVertex][2] + projected[toVertex][2] > 0) !== near) continue;
+        context.moveTo(projected[fromVertex][0], projected[fromVertex][1]); context.lineTo(projected[toVertex][0], projected[toVertex][1]);
       }
-      g.stroke();
+      context.stroke();
     }
     // Name the near pentagons.
-    g.globalAlpha = 1; g.fillStyle = c.grid; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `700 ${Math.round(w / 24)}px ui-monospace, monospace`;
-    FACE_OF.forEach((f, pc) => {
-      const p = P(f), l = this.lit[pc];
-      if (p[2] <= 0.1) return;
+    context.globalAlpha = 1; context.fillStyle = colours.grid; context.textAlign = 'center'; context.textBaseline = 'middle';
+    context.font = `700 ${Math.round(width / 24)}px ui-monospace, monospace`;
+    FACE_OF.forEach((face, pitchClass) => {
+      const point = project(face), light = this.lit[pitchClass];
+      if (point[2] <= 0.1) return;
       // a lit face's name grows and brightens with it
-      g.font = `700 ${Math.round((w / 24) * (1 + 0.6 * l))}px ui-monospace, monospace`;
-      g.fillStyle = l > 0.05 ? c.ink : c.grid;
-      g.fillText(PITCHES[pc], p[0], p[1]);
+      context.font = `700 ${Math.round((width / 24) * (1 + 0.6 * light))}px ui-monospace, monospace`;
+      context.fillStyle = light > 0.05 ? colours.ink : colours.grid;
+      context.fillText(PITCHES[pitchClass], point[0], point[1]);
     });
-    const ms = live.moments, o = Math.max(0, ms.length - RECENT), n = ms.length - o;
-    const pts: [number, number, number, number][] = [];
-    for (let i = 0; i < n; i++) {
-      const m = ms[o + i];
-      if (!m.live) continue;
-      const free: V3 = [(m.bright * 2 - 1) * 0.5, (m.level * 2 - 1) * 0.5, (m.noisy * 2 - 1) * 0.5];
-      const f = FACE_OF[m.pc];
+    const moments = live.moments, offset = Math.max(0, moments.length - RECENT), momentCount = moments.length - offset;
+    const points: [number, number, number, number][] = [];
+    for (let momentIndex = 0; momentIndex < momentCount; momentIndex++) {
+      const moment = moments[offset + momentIndex];
+      if (!moment.live) continue;
+      const free: Vector3 = [(moment.bright * 2 - 1) * 0.5, (moment.level * 2 - 1) * 0.5, (moment.noisy * 2 - 1) * 0.5];
+      const face = FACE_OF[moment.pc];
       // Put it on its face, a little scattered by its position in the cube.
-      const seat: V3 = norm([f[0] + free[0] * 0.3, f[1] + free[1] * 0.3, f[2] + free[2] * 0.3]).map((x) => x * 0.95) as V3;
-      const pull = Math.min(1, Math.max(0, (m.clarity - 1 / 12) / 0.35));
-      const p = P([free[0] + (seat[0] - free[0]) * pull, free[1] + (seat[1] - free[1]) * pull, free[2] + (seat[2] - free[2]) * pull]);
-      pts.push([p[0], p[1], p[2], (n - 1 - i) / n]);
+      const seat: Vector3 = normalize([face[0] + free[0] * 0.3, face[1] + free[1] * 0.3, face[2] + free[2] * 0.3]).map((coordinate) => coordinate * 0.95) as Vector3;
+      const pull = Math.min(1, Math.max(0, (moment.clarity - 1 / 12) / 0.35));
+      const point = project([free[0] + (seat[0] - free[0]) * pull, free[1] + (seat[1] - free[1]) * pull, free[2] + (seat[2] - free[2]) * pull]);
+      points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount]);
     }
-    pts.sort((a, b) => a[2] - b[2]);
-    const r = Math.max(1.5, w / 140);
-    for (const [x, y, z, age] of pts) {
-      const k = (1 - age) * (0.55 + 0.45 * (z + 1) / 2);
-      g.globalAlpha = 0.12 + 0.88 * k * k;
-      g.fillStyle = age < 0.02 ? c.hot : c.ink;
-      const rr = r * (0.6 + 0.8 * (1 - age));
-      g.fillRect(x - rr / 2, y - rr / 2, rr, rr);
+    points.sort((first, second) => first[2] - second[2]);
+    const pointSize = Math.max(1.5, width / 140);
+    for (const [horizontal, vertical, depth, age] of points) {
+      const nearness = (1 - age) * (0.55 + 0.45 * (depth + 1) / 2);
+      context.globalAlpha = 0.12 + 0.88 * nearness * nearness;
+      context.fillStyle = age < 0.02 ? colours.hot : colours.ink;
+      const size = pointSize * (0.6 + 0.8 * (1 - age));
+      context.fillRect(horizontal - size / 2, vertical - size / 2, size, size);
     }
-    g.globalAlpha = 1;
+    context.globalAlpha = 1;
   }
 }

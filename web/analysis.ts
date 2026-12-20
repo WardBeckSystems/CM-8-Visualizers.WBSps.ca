@@ -28,7 +28,7 @@ import { LONG } from './speed';
 export { fft } from './fft';
 export { LONG, SLOWS, SPHERE_SLOWS, slowLabel, spanWords, speedGroup } from './speed';
 export { type Ink, theme, screenHtml, screen, screenSize } from './screen';
-export { view3, orbit } from './view3d';
+export { projectPoint, orbit } from './view3d';
 
 /** The length of the main FFT, in samples. Why: 23.4 hertz for each bin at 48 kilohertz is enough above BASS_TOP_HERTZ. */
 export const FRAME_LENGTH = 2048;
