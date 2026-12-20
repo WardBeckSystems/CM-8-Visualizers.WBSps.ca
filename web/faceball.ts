@@ -27,7 +27,7 @@ const squaredDistance = (first: Vector3, second: Vector3) => { const difference 
 const normalize = (vector: Vector3): Vector3 => { const length = Math.hypot(...vector) || 1; return [vector[0] / length, vector[1] / length, vector[2] / length]; };
 
 /** Makes the truncated icosahedron: its 60 vertices, its 90 edges and its 12 pentagon centres in circle-of-fifths order. Why: SOLID is made once from it. */
-function solid(): { verts: Vector3[]; edges: [number, number][]; pentagons: Vector3[] } {
+function solid(): { vertices: Vector3[]; edges: [number, number][]; pentagons: Vector3[] } {
   const icosahedron: Vector3[] = [];
   for (const firstSign of [1, -1]) for (const secondSign of [1, -1]) icosahedron.push([0, firstSign, secondSign * GOLDEN_RATIO], [firstSign, secondSign * GOLDEN_RATIO, 0], [secondSign * GOLDEN_RATIO, 0, firstSign]);
   const vertices: Vector3[] = [];
@@ -49,7 +49,7 @@ function solid(): { verts: Vector3[]; edges: [number, number][]; pentagons: Vect
     const last = order[order.length - 1];
     order.push(centres.filter((centre) => !order.includes(centre)).reduce((nearest, centre) => (squaredDistance(last, centre) < squaredDistance(last, nearest) ? centre : nearest)));
   }
-  return { verts: unitVertices, edges, pentagons: order };
+  return { vertices: unitVertices, edges, pentagons: order };
 }
 /** The solid, made once. Why: each frame draws it. */
 const SOLID = solid();
@@ -57,14 +57,48 @@ const SOLID = solid();
 const FACE_OF = Array.from({ length: 12 }, (_, pitchClass) => SOLID.pentagons[(pitchClass * 7) % 12]);
 /** The five corners of each pitch class's pentagon, in order round it. Why: a held note fills its face. */
 const RIM_OF = FACE_OF.map((face) => {
-  const five = SOLID.verts.map((vertex, vertexIndex) => [squaredDistance(vertex, face), vertexIndex] as [number, number]).sort((first, second) => first[0] - second[0]).slice(0, 5).map(([, vertexIndex]) => vertexIndex);
+  const five = SOLID.vertices.map((vertex, vertexIndex) => [squaredDistance(vertex, face), vertexIndex] as [number, number]).sort((first, second) => first[0] - second[0]).slice(0, 5).map(([, vertexIndex]) => vertexIndex);
   // order them round the centre: angles in the plane of the face
-  const firstAxis = normalize(subtract(SOLID.verts[five[0]], face)), secondAxis = normalize([face[1] * firstAxis[2] - face[2] * firstAxis[1], face[2] * firstAxis[0] - face[0] * firstAxis[2], face[0] * firstAxis[1] - face[1] * firstAxis[0]]);
-  const angleOf = (vertexIndex: number) => { const offset = subtract(SOLID.verts[vertexIndex], face); return Math.atan2(offset[0] * secondAxis[0] + offset[1] * secondAxis[1] + offset[2] * secondAxis[2], offset[0] * firstAxis[0] + offset[1] * firstAxis[1] + offset[2] * firstAxis[2]); };
+  const firstAxis = normalize(subtract(SOLID.vertices[five[0]], face)), secondAxis = normalize([face[1] * firstAxis[2] - face[2] * firstAxis[1], face[2] * firstAxis[0] - face[0] * firstAxis[2], face[0] * firstAxis[1] - face[1] * firstAxis[0]]);
+  const angleOf = (vertexIndex: number) => { const offset = subtract(SOLID.vertices[vertexIndex], face); return Math.atan2(offset[0] * secondAxis[0] + offset[1] * secondAxis[1] + offset[2] * secondAxis[2], offset[0] * firstAxis[0] + offset[1] * firstAxis[1] + offset[2] * firstAxis[2]); };
   return five.sort((first, second) => angleOf(first) - angleOf(second));
 });
 /** How long a note must hold to light its face fully, and how long the light takes to go, in seconds. */
 const LIGHT_UP_SECONDS = 1.5, FADE_OUT_SECONDS = 2;
+/**
+ * Unique colour for each of the twelve chromatic pitch classes (C, C#, D, D#, E, F, F#, G, G#, A, A#, B).
+ * Chosen so all seven natural notes and all five accidentals stand apart both chromatically and round the circle of
+ * fifths on the dodecahedron's neighbouring pentagons.
+ */
+const NOTE_COLOURS: readonly string[] = [
+  '#ff3b30', // C  — vermilion red
+  '#c084fc', // C# — electric violet
+  '#facc15', // D  — canary yellow
+  '#6366f1', // D# — deep indigo
+  '#38bdf8', // E  — sky cyan
+  '#fb923c', // F  — tangerine orange
+  '#2dd4bf', // F# — bright teal
+  '#22c55e', // G  — emerald green
+  '#f472b6', // G# — rose pink
+  '#3b82f6', // A  — cobalt blue
+  '#a3e635', // A# — electric lime
+  '#e879f9', // B  — magenta
+];
+/** Minimum tonal pull (0 … 1) for a cloud point to wear its pitch class's colour rather than neutral noise ink. */
+const TONAL_COLOUR_THRESHOLD = 0.08;
+/**
+ * The faces grow with use (user, 2026-12-20: "every 10 counts should enlarge the face size proportionally to the rest
+ * of the notes up to a scale factor of 2X being the largest"): each note that starts counts one for its pitch class,
+ * each ten counts is one step, and the face with the most steps is twice its size, the others in proportion.
+ */
+const COUNTS_PER_STEP = 10, LARGEST_SCALE = 2;
+/**
+ * A commonly used note (at least this share of the most used note's steps) shows through the ball from the far side
+ * (user, 2026-12-20: "if it is a commonly used note it should show when on the iser side... it's translucent after all").
+ */
+const COMMON_SHARE = 0.5;
+/** How hard a note must hold (0 … 1) to count as started. */
+const ONSET_HOLD = 0.2;
 
 /** Gives the face of CM-10 4D FACE BALL (docs/MODULE-CONTRACT.md): its screen. Why: index.ts and SCANALYZERS put it in their racks. */
 export const faceBallFace = (): string =>
@@ -72,30 +106,34 @@ export const faceBallFace = (): string =>
 
 /** Draws CM-10 on its canvas while it shows. Why: one object for each face ball on the page. */
 export class FaceBall {
-  private o;
+  private cameraOrbit;
   private last = 0;
   /** How lit each pitch class's face is, 0 … 1: it grows while its note holds and fades when it stops. */
   private lit = new Array<number>(12).fill(0);
+  /** How many notes of each pitch class have started. */
+  private counts = new Array<number>(12).fill(0);
+  /** The pitch class held in the last frame, or −1. Why: a note counts once, when it starts. */
+  private lastHeld = -1;
 
   /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
-  constructor(private cv: HTMLCanvasElement) {
-    this.o = orbit(cv);
-    cv.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. Drag to turn it';
-    live.watch(cv, (now) => this.draw(now));
+  constructor(private canvas: HTMLCanvasElement) {
+    this.cameraOrbit = orbit(canvas);
+    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. Drag to turn it';
+    live.watch(canvas, (now) => this.draw(now));
   }
 
   /** Draws the solid, the names of the near pentagons and the last 10 seconds of moments. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
     const elapsedSeconds = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
-    this.o.tick(elapsedSeconds);
+    this.cameraOrbit.tick(elapsedSeconds);
     this.last = now;
-    const colours = theme(this.cv);
-    const sized = screen(this.cv, colours);
+    const colours = theme(this.canvas);
+    const sized = screen(this.canvas, colours);
     if (!sized) return;
     const { g: context, w: width, h: height } = sized;
     const ballScale = Math.min(width, height) * 0.4, centreHorizontal = width / 2, centreVertical = height / 2;
-    const project = (point: Vector3) => projectPoint(point[0], point[1], point[2], this.o.yaw, this.o.pitch, centreHorizontal, centreVertical, ballScale);
-    const projected = SOLID.verts.map(project);
+    const project = (point: Vector3) => projectPoint(point[0], point[1], point[2], this.cameraOrbit.yaw, this.cameraOrbit.pitch, centreHorizontal, centreVertical, ballScale);
+    const projected = SOLID.vertices.map(project);
     // A held note lights its face (user, 2026-12-17: "when the note happens for a long time and then it fades out … so
     // the face lights up with the note"): the face of the newest moment's pitch class grows as long as it is tonal,
     // the others fade.
@@ -104,14 +142,26 @@ export class FaceBall {
     for (let pitchClass = 0; pitchClass < 12; pitchClass++) {
       this.lit[pitchClass] = pitchClass === heldPitchClass && hold > 0 ? Math.min(hold, this.lit[pitchClass] + elapsedSeconds / LIGHT_UP_SECONDS) : Math.max(0, this.lit[pitchClass] - elapsedSeconds / FADE_OUT_SECONDS);
     }
-    context.fillStyle = colours.hot;
-    RIM_OF.forEach((rim, pitchClass) => {
-      const light = this.lit[pitchClass];
-      if (light < 0.01) return;
+    const started = hold > ONSET_HOLD ? heldPitchClass : -1;
+    if (started >= 0 && started !== this.lastHeld) this.counts[started]++;
+    this.lastHeld = started;
+    // each pitch class's share of the most used one, in whole steps of ten counts (0 … 1)
+    const steps = this.counts.map((count) => Math.floor(count / COUNTS_PER_STEP)), mostSteps = Math.max(...steps);
+    const usage = steps.map((step) => (mostSteps ? step / mostSteps : 0));
+    const sizeOf = (pitchClass: number) => 1 + (LARGEST_SCALE - 1) * usage[pitchClass];
+    // the far faces first, so that the near ones cover them
+    const byDepth = RIM_OF.map((_, pitchClass) => pitchClass).sort((first, second) => project(FACE_OF[first])[2] - project(FACE_OF[second])[2]);
+    byDepth.forEach((pitchClass) => {
+      const rim = RIM_OF[pitchClass], light = this.lit[pitchClass], used = usage[pitchClass];
+      if (light < 0.01 && used <= 0) return;
       const [faceHorizontal, faceVertical, depth] = project(FACE_OF[pitchClass]);
-      // it shows up more and it grows (user, 2026-12-17): brighter, and swollen out from its centre, as it holds
-      const grow = 1 + 0.35 * light;
-      context.globalAlpha = Math.min(0.85, light * (depth > 0 ? 0.8 : 0.3));
+      // it shows up more and it grows (user, 2026-12-17): brighter, and swollen out from its centre, as it holds;
+      // and bigger with use, up to twice its size
+      const grow = Math.max(sizeOf(pitchClass), 1 + 0.35 * light);
+      const common = used >= COMMON_SHARE;
+      const usedAlpha = used * (depth > 0 ? 0.3 : common ? 0.22 : 0.08);
+      context.fillStyle = NOTE_COLOURS[pitchClass] ?? colours.hot;
+      context.globalAlpha = Math.min(0.85, Math.max(light * (depth > 0 ? 0.8 : common ? 0.45 : 0.3), usedAlpha));
       context.beginPath();
       rim.forEach((vertexIndex, cornerIndex) => { const horizontal = faceHorizontal + (projected[vertexIndex][0] - faceHorizontal) * grow, vertical = faceVertical + (projected[vertexIndex][1] - faceVertical) * grow; if (cornerIndex) context.lineTo(horizontal, vertical); else context.moveTo(horizontal, vertical); });
       context.closePath();
@@ -128,19 +178,23 @@ export class FaceBall {
       }
       context.stroke();
     }
-    // Name the near pentagons.
-    context.globalAlpha = 1; context.fillStyle = colours.grid; context.textAlign = 'center'; context.textBaseline = 'middle';
+    // Name the near pentagons, each in its own pitch-class colour.
+    context.textAlign = 'center'; context.textBaseline = 'middle';
     context.font = `700 ${Math.round(width / 24)}px ui-monospace, monospace`;
     FACE_OF.forEach((face, pitchClass) => {
-      const point = project(face), light = this.lit[pitchClass];
-      if (point[2] <= 0.1) return;
-      // a lit face's name grows and brightens with it
-      context.font = `700 ${Math.round((width / 24) * (1 + 0.6 * light))}px ui-monospace, monospace`;
-      context.fillStyle = light > 0.05 ? colours.ink : colours.grid;
+      const point = project(face), light = this.lit[pitchClass], common = usage[pitchClass] >= COMMON_SHARE;
+      // a far name shows only for a commonly used note, dimmer, through the translucent ball
+      const far = point[2] <= 0.1;
+      if (far && !common) return;
+      // a lit face's name grows and brightens with it, and with use as its face does
+      context.font = `700 ${Math.round((width / 24) * Math.max(sizeOf(pitchClass), 1 + 0.6 * light))}px ui-monospace, monospace`;
+      context.globalAlpha = far ? 0.5 : light > 0.05 ? 1 : 0.72;
+      context.fillStyle = NOTE_COLOURS[pitchClass] ?? (light > 0.05 ? colours.ink : colours.grid);
       context.fillText(PITCHES[pitchClass], point[0], point[1]);
     });
+    context.globalAlpha = 1;
     const moments = live.moments, offset = Math.max(0, moments.length - RECENT), momentCount = moments.length - offset;
-    const points: [number, number, number, number][] = [];
+    const points: [number, number, number, number, number, number][] = [];
     for (let momentIndex = 0; momentIndex < momentCount; momentIndex++) {
       const moment = moments[offset + momentIndex];
       if (!moment.live) continue;
@@ -150,15 +204,15 @@ export class FaceBall {
       const seat: Vector3 = normalize([face[0] + free[0] * 0.3, face[1] + free[1] * 0.3, face[2] + free[2] * 0.3]).map((coordinate) => coordinate * 0.95) as Vector3;
       const pull = Math.min(1, Math.max(0, (moment.clarity - 1 / 12) / 0.35));
       const point = project([free[0] + (seat[0] - free[0]) * pull, free[1] + (seat[1] - free[1]) * pull, free[2] + (seat[2] - free[2]) * pull]);
-      points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount]);
+      points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount, moment.pc, pull]);
     }
     points.sort((first, second) => first[2] - second[2]);
     const pointSize = Math.max(1.5, width / 140);
-    for (const [horizontal, vertical, depth, age] of points) {
+    for (const [horizontal, vertical, depth, age, pitchClass, pull] of points) {
       const nearness = (1 - age) * (0.55 + 0.45 * (depth + 1) / 2);
       context.globalAlpha = 0.12 + 0.88 * nearness * nearness;
-      context.fillStyle = age < 0.02 ? colours.hot : colours.ink;
-      const size = pointSize * (0.6 + 0.8 * (1 - age));
+      context.fillStyle = pull > TONAL_COLOUR_THRESHOLD ? (NOTE_COLOURS[pitchClass] ?? colours.ink) : (age < 0.02 ? colours.hot : colours.ink);
+      const size = pointSize * (0.6 + 0.8 * (1 - age)) * (age < 0.02 ? 1.25 : 1);
       context.fillRect(horizontal - size / 2, vertical - size / 2, size, size);
     }
     context.globalAlpha = 1;
