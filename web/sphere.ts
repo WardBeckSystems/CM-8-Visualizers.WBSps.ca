@@ -27,16 +27,16 @@
  *     be based on buffered"). The buffer keeps 5 minutes (five-minute history), so the last 60° stays dark.
  * - TREBLE: N or S, the treble at the north pole or at the south pole (user, 2026-12-08: "treble north / south").
  * - POP: the sphere in a window of its own (user, 2026-12-08: "pop is pop out to new window"). The window opens the
- *   console at this tab with ?popout&viz=sphere, and the screen fills it (it still turns and drags). Esc closes it.
- * The bass bands come from a 4096-point FFT, two times the others (analysis.ts BASS_N).
+ *   console at this tab with ?popout&viz=sphere, and the screen fills it (it still turns and drags). Escape closes it.
+ * The bass bands come from a 4096-point FFT (Fast Fourier Transform), two times the others (analysis.ts BASS_FRAME_LENGTH).
  * The face keeps the choices (not HOLD). Used by: index.ts.
  */
-import { live, BANDS, HZ, F_LO, F_HI, LONG, SPHERE_SLOWS as SLOWS, SEC_MS, slowLabel, theme, screen, screenSize, screenHtml, type Ink, type Moment } from './analysis';
+import { live, BANDS, MOMENTS_PER_SECOND, LOWEST_FREQUENCY, HIGHEST_FREQUENCY, LONG, SPHERE_SLOWS as SLOWS, SECOND_MILLISECONDS, slowLabel, theme, screen, screenSize, screenHtml, type Ink, type Moment } from './analysis';
 import { GlBatch, Tris } from '../../src/views/xtm/lib/gl-batch';
 import { module } from '../../src/modules/wbs-module';
 
 /** The meridians in one turn at FULL (6.7 s); × 2 at 1/2 (13 s), × 4 at 1/4 (27 s). */
-const COLS = 160;
+const MERIDIANS_PER_TURN = 160;
 /** The start position of the newest meridian: 45° right of the front. A drag moves it, and the face keeps it. */
 const HEAD = Math.PI / 4;
 /** The start tilt of the north pole toward the viewer, in radians. */
@@ -59,13 +59,13 @@ const POPPED = new URLSearchParams(location.search).get('viz') === 'sphere';
 /** The number of buckets: side × age × level. The play head's two sides come after them. */
 const BUCKETS = 2 * AGES * LEVELS;
 /**
- * The reference circles of latitude, in Hz, and their names (user, 2026-12-13: "along the latitude we need refs grid
+ * The reference circles of latitude, in hertz, and their names (user, 2026-12-13: "along the latitude we need `refs` grid
  * lines on the globe. 100hz 1k 10k", "5k"; 2026-12-14: "add 500"). Why: a band's height on the sphere reads as a frequency.
  */
-const GRID_HZ: [number, string][] = [[100, '100'], [500, '500'], [1000, '1k'], [5000, '5k'], [10000, '10k']];
+const GRID_HERTZ: [number, string][] = [[100, '100'], [500, '500'], [1000, '1k'], [5000, '5k'], [10000, '10k']];
 /** The steps round one circle of latitude. */
 const GRID_STEPS = 96;
-const lat = Array.from({ length: BANDS }, (_, b) => { const t = ((b + 0.5) / BANDS) * Math.PI; return [Math.cos(t), Math.sin(t)]; });
+const latitudes = Array.from({ length: BANDS }, (_, band) => { const polarAngle = ((band + 0.5) / BANDS) * Math.PI; return [Math.cos(polarAngle), Math.sin(polarAngle)]; });
 
 /** The colour stops of a heat scale: [position 0 … 1, r, g, b]. */
 type Stops = [number, number, number, number][];
@@ -83,9 +83,9 @@ export const HEATS: { id: string; label: string; title: string; stops?: Stops }[
 ];
 /** The EXAG steps. Why: one key for each. */
 export const EXAGS = [1, 2, 4, 8];
-/** Gives the tooltip of a SPEED key. A turn holds COLS × speed meridians, one for each moment. LONG (1/360): one second for each degree, 360 meridians from live.seconds. */
-const slowTitle = (x: number) => (x === LONG ? 'A second a degree: a turn is six minutes, each meridian that second\'s loudest (kept five minutes, so the last 60° stays dark)'
-  : x < 1 ? `Turn ${1 / x} times faster: a turn holds ${COLS * x} moments` : x === 1 ? 'Turn at full speed' : `Turn at 1/${x} speed: the moments ${x} times closer together, a finer picture`);
+/** Gives the tooltip of a SPEED key. A turn holds MERIDIANS_PER_TURN × speed meridians, one for each moment. LONG (1/360): one second for each degree, 360 meridians from live.seconds. */
+const slowTitle = (slowFactor: number) => (slowFactor === LONG ? 'A second a degree: a turn is six minutes, each meridian that second\'s loudest (kept five minutes, so the last 60° stays dark)'
+  : slowFactor < 1 ? `Turn ${1 / slowFactor} times faster: a turn holds ${MERIDIANS_PER_TURN * slowFactor} moments` : slowFactor === 1 ? 'Turn at full speed' : `Turn at 1/${slowFactor} speed: the moments ${slowFactor} times closer together, a finer picture`);
 
 /** The SHOW modes. */
 const SHOWS = ['dots', 'lines', 'faces'] as const;
@@ -94,12 +94,12 @@ type Show = typeof SHOWS[number];
 const EXAG_STEP = 0.14;
 
 /** Gives the colour of the level v (0 … 1) on a heat scale. Why: each level step has one colour. */
-const colour = (stops: Stops, v: number): string => {
-  let k = 0;
-  while (k < stops.length - 2 && v > stops[k + 1][0]) k++;
-  const [a0, r0, g0, b0] = stops[k], [a1, r1, g1, b1] = stops[k + 1];
-  const f = Math.max(0, Math.min(1, (v - a0) / (a1 - a0)));
-  return `rgb(${Math.round(r0 + (r1 - r0) * f)}, ${Math.round(g0 + (g1 - g0) * f)}, ${Math.round(b0 + (b1 - b0) * f)})`;
+const colour = (stops: Stops, level: number): string => {
+  let stopIndex = 0;
+  while (stopIndex < stops.length - 2 && level > stops[stopIndex + 1][0]) stopIndex++;
+  const [position0, red0, green0, blue0] = stops[stopIndex], [position1, red1, green1, blue1] = stops[stopIndex + 1];
+  const fraction = Math.max(0, Math.min(1, (level - position0) / (position1 - position0)));
+  return `rgb(${Math.round(red0 + (red1 - red0) * fraction)}, ${Math.round(green0 + (green1 - green0) * fraction)}, ${Math.round(blue0 + (blue1 - blue0) * fraction)})`;
 };
 
 /** Gives the face of CM-13 SPHERE (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
@@ -118,9 +118,9 @@ export const sphereFace = (): string =>
         { label: 'N', title: 'The treble at the north pole, the bass at the south', attrs: { 'data-viz-sphere': 'treble:n' } },
         { label: 'S', title: 'The treble at the south pole, the bass at the north', attrs: { 'data-viz-sphere': 'treble:s' } },
       ] },
-      { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((x) => ({ label: x.label, title: x.title, attrs: { 'data-viz-sphere': `heat:${x.id}` } })) },
-      { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((x) => ({ label: `\u00d7${x}`, title: `How far a full-scale band stands out: \u00d7${x}`, attrs: { 'data-viz-sphere': `exag:${x}` } })) },
-      { title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((x) => ({ label: slowLabel(x), title: slowTitle(x), attrs: { 'data-viz-sphere': `slow:${x}` } })) },
+      { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((heatScale) => ({ label: heatScale.label, title: heatScale.title, attrs: { 'data-viz-sphere': `heat:${heatScale.id}` } })) },
+      { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((exaggeration) => ({ label: `\u00d7${exaggeration}`, title: `How far a full-scale band stands out: \u00d7${exaggeration}`, attrs: { 'data-viz-sphere': `exag:${exaggeration}` } })) },
+      { title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((slowFactor) => ({ label: slowLabel(slowFactor), title: slowTitle(slowFactor), attrs: { 'data-viz-sphere': `slow:${slowFactor}` } })) },
     ] });
 
 /** Draws CM-13 and handles its keys and drags. Why: one object for the module. */
@@ -149,7 +149,7 @@ export class Sphere {
   private head = HEAD;
   private yaw = 0;
   private pitch = TILT;
-  /** The points of the play head on the screen in the last frame (canvas px), for the drag of the play head. */
+  /** The points of the play head on the screen in the last frame (canvas pixels), for the drag of the play head. */
   private headPts = new Float32Array(2 * BANDS);
   private headN = 0;
   /**
@@ -164,7 +164,7 @@ export class Sphere {
   private pys = new Float32Array(BANDS);
   /**
    * The WebGL2 renderer of the screen: null when the 2D canvas draws (no WebGL2, or ?gl=0); undefined before the first draw.
-   * Why: the user asked to move drawing to the GPU (user, 2026-12-13: "I would like to offload some of the website
+   * Why: the user asked to move drawing to the GPU (Graphics Processing Unit) (user, 2026-12-13: "I would like to offload some of the website
    * rendering to the gpu"). The sphere drew some thousands of 2D paths in each frame on the main thread.
    */
   private gl: GlBatch | null | undefined;
@@ -173,55 +173,55 @@ export class Sphere {
   /**
    * A 2D canvas of its own, stacked under the WebGL one, made at the first loss of the WebGL context.
    * Why: a canvas with a WebGL context cannot also give a 2D one, and a lost context draws nothing until the GPU
-   * process gives it back. The sphere keeps turning on this canvas meanwhile (GPU audit 3.5, XTM#114).
+   * process gives it back. The sphere keeps turning on this canvas meanwhile (GPU audit 3.5, XTM (Ward-Beck XTM console) issue 114).
    */
   private back: HTMLCanvasElement | null = null;
 
   /**
    * Shows the 2D canvas under the WebGL one while the WebGL context is lost, and the WebGL one again when it is back.
    * Why: see `back`. The WebGL canvas stays in the layout with opacity 0, so it keeps its size, its drags and its
-   * visibility watch; only its picture (and its own CSS face, which the 2D canvas also has) is hidden.
+   * visibility watch; only its picture (and its own CSS (Cascading Style Sheets) face, which the 2D canvas also has) is hidden.
    */
   private lostChange(lost: boolean): void {
-    const cv = this.cv;
+    const canvas = this.cv;
     if (lost && !this.back) {
-      const b = document.createElement('canvas');
-      b.setAttribute('aria-hidden', 'true');
+      const backCanvas = document.createElement('canvas');
+      backCanvas.setAttribute('aria-hidden', 'true');
       // The screen's CSS (visualizers.css) gives it the face, the border and 100 % of the box, as the WebGL canvas.
-      b.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
-      const box = cv.parentElement;
+      backCanvas.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
+      const box = canvas.parentElement;
       if (box && getComputedStyle(box).position === 'static') box.style.position = 'relative';
       // Positioned, so it paints over the 2D canvas placed before it.
-      if (getComputedStyle(cv).position === 'static') cv.style.position = 'relative';
-      cv.before(b);
-      this.back = b;
+      if (getComputedStyle(canvas).position === 'static') canvas.style.position = 'relative';
+      canvas.before(backCanvas);
+      this.back = backCanvas;
     }
     if (this.back) this.back.style.display = lost ? '' : 'none';
-    cv.style.opacity = lost ? '0' : '';
+    canvas.style.opacity = lost ? '0' : '';
   }
 
   /** Reads the saved choices, connects the keys, the pop-out and the drags, and registers the draw. Why: mountVisualizers makes it once. */
   constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
     try {
-      const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-      if (SHOWS.includes(s.show)) this.show = s.show; else if (s.lines) this.show = 'lines';
-      if (HEATS.some((h) => h.id === s.heat)) this.heat = s.heat;
-      if (EXAGS.includes(s.exag)) this.exag = s.exag;
-      if (SLOWS.includes(s.slow)) this.slow = s.slow;
-      if (Number.isFinite(s.head)) this.head = s.head;
-      if (s.treble === 'n' || s.treble === 's') this.treble = s.treble;
+      const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+      if (SHOWS.includes(saved.show)) this.show = saved.show; else if (saved.lines) this.show = 'lines';
+      if (HEATS.some((heatScale) => heatScale.id === saved.heat)) this.heat = saved.heat;
+      if (EXAGS.includes(saved.exag)) this.exag = saved.exag;
+      if (SLOWS.includes(saved.slow)) this.slow = saved.slow;
+      if (Number.isFinite(saved.head)) this.head = saved.head;
+      if (saved.treble === 'n' || saved.treble === 's') this.treble = saved.treble;
     } catch {}
-    mod.addEventListener('click', (e) => {
-      const k = (e.target as HTMLElement).closest<HTMLElement>('[data-viz-sphere]');
-      if (!k) return;
-      const [what, v] = k.dataset.vizSphere!.split(':');
+    mod.addEventListener('click', (clickEvent) => {
+      const keyElement = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-viz-sphere]');
+      if (!keyElement) return;
+      const [what, value] = keyElement.dataset.vizSphere!.split(':');
       if (what === 'hold') {
         this.hold = !this.hold;
         if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); }
       } else if (what === 'clear') {
         // A blank sphere, filled again from now (the other visualizers keep their history).
-        const ms = live.moments;
-        this.since = ms.length ? ms[ms.length - 1].t : -Infinity;
+        const moments = live.moments;
+        this.since = moments.length ? moments[moments.length - 1].t : -Infinity;
         this.held = [];
       } else if (what === 'pop') {
         // The console in a new window, at the tab of this sphere. Its screen fills that window.
@@ -229,66 +229,66 @@ export class Sphere {
         const [view, skin] = location.hash.slice(1).split('/');
         const url = `${location.pathname}?popout&viz=sphere#${(view || 'data').replace(/-\d+$/, '')}${page ? `-${page + 1}` : ''}${skin ? `/${skin}` : ''}`;
         window.open(url, 'xtm-viz-sphere', `popup,width=${Math.min(window.screen.availWidth, 1100)},height=${Math.min(window.screen.availHeight, 1000)}`)?.focus();
-      } else if (what === 'treble') this.treble = v === 'n' ? 'n' : 's';
-      else if (what === 'show') this.show = v as Show;
-      else if (what === 'heat') this.heat = v;
-      else if (what === 'exag') this.exag = Number(v);
-      else if (what === 'slow') { this.slow = Number(v); if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); } }
+      } else if (what === 'treble') this.treble = value === 'n' ? 'n' : 's';
+      else if (what === 'show') this.show = value as Show;
+      else if (what === 'heat') this.heat = value;
+      else if (what === 'exag') this.exag = Number(value);
+      else if (what === 'slow') { this.slow = Number(value); if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); } }
       this.save();
       this.keys();
     });
     this.keys();
-    // The popped-out window: the screen fills the window, and Esc closes it.
+    // The popped-out window: the screen fills the window, and Escape closes it.
     if (POPPED) {
       document.documentElement.classList.add('xtm-viz-pop');
       (cv.closest<HTMLElement>('.viz-screen') ?? cv).classList.add('viz-popped');
       document.title = 'CM-13 SPHERE · XTM';
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
+      document.addEventListener('keydown', (keyEvent) => { if (keyEvent.key === 'Escape') window.close(); });
     }
     cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest, red) 45° right of the front. Drag to turn it, drag the play head to move it, double click to put them back; the louder the band, the further it stands out';
     live.watch(cv, (now) => this.draw(now));
     this.drag();
   }
 
-  /** Connects the drags: on the sphere it turns the view; near the play head (a few px) it moves the play head. A double click puts both back. Why: the user looks at all sides. */
+  /** Connects the drags: on the sphere it turns the view; near the play head (a few pixels) it moves the play head. A double click puts both back. Why: the user looks at all sides. */
   private drag(): void {
-    const cv = this.cv;
-    cv.style.cursor = 'grab';
-    cv.style.touchAction = 'none';
-    let mode: '' | 'turn' | 'head' = '', x0 = 0, y0 = 0;
-    cv.addEventListener('pointerdown', (e) => {
-      const k = cv.width / (cv.clientWidth || 1); // Canvas px for each CSS px (read on a press, not in a frame).
-      const px = e.offsetX * k, py = e.offsetY * k, near = 10 * k;
+    const canvas = this.cv;
+    canvas.style.cursor = 'grab';
+    canvas.style.touchAction = 'none';
+    let mode: '' | 'turn' | 'head' = '', lastHorizontal = 0, lastVertical = 0;
+    canvas.addEventListener('pointerdown', (pointerEvent) => {
+      const pixelScale = canvas.width / (canvas.clientWidth || 1); // Canvas pixels for each CSS pixel (read on a press, not in a frame).
+      const pressHorizontal = pointerEvent.offsetX * pixelScale, pressVertical = pointerEvent.offsetY * pixelScale, near = 10 * pixelScale;
       mode = 'turn';
-      for (let j = 0; j < this.headN; j += 2) if (Math.hypot(this.headPts[j] - px, this.headPts[j + 1] - py) < near) { mode = 'head'; break; }
-      x0 = e.clientX; y0 = e.clientY;
+      for (let pointIndex = 0; pointIndex < this.headN; pointIndex += 2) if (Math.hypot(this.headPts[pointIndex] - pressHorizontal, this.headPts[pointIndex + 1] - pressVertical) < near) { mode = 'head'; break; }
+      lastHorizontal = pointerEvent.clientX; lastVertical = pointerEvent.clientY;
       this.dragging = true;
-      cv.setPointerCapture(e.pointerId);
-      cv.style.cursor = 'grabbing';
+      canvas.setPointerCapture(pointerEvent.pointerId);
+      canvas.style.cursor = 'grabbing';
     });
-    cv.addEventListener('pointermove', (e) => {
+    canvas.addEventListener('pointermove', (pointerEvent) => {
       if (!mode) {
         // On the play head: a cursor that shows it can move.
-        const k = cv.width / (cv.clientWidth || 1), px = e.offsetX * k, py = e.offsetY * k;
+        const pixelScale = canvas.width / (canvas.clientWidth || 1), pointerHorizontal = pointerEvent.offsetX * pixelScale, pointerVertical = pointerEvent.offsetY * pixelScale;
         let on = false;
-        for (let j = 0; j < this.headN; j += 2) if (Math.hypot(this.headPts[j] - px, this.headPts[j + 1] - py) < 10 * k) { on = true; break; }
-        cv.style.cursor = on ? 'ew-resize' : 'grab';
+        for (let pointIndex = 0; pointIndex < this.headN; pointIndex += 2) if (Math.hypot(this.headPts[pointIndex] - pointerHorizontal, this.headPts[pointIndex + 1] - pointerVertical) < 10 * pixelScale) { on = true; break; }
+        canvas.style.cursor = on ? 'ew-resize' : 'grab';
         return;
       }
-      const dx = e.clientX - x0, dy = e.clientY - y0;
-      x0 = e.clientX; y0 = e.clientY;
-      if (mode === 'head') this.head += dx * 0.012;
-      else { this.yaw += dx * 0.01; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + dy * 0.01)); }
+      const horizontalMove = pointerEvent.clientX - lastHorizontal, verticalMove = pointerEvent.clientY - lastVertical;
+      lastHorizontal = pointerEvent.clientX; lastVertical = pointerEvent.clientY;
+      if (mode === 'head') this.head += horizontalMove * 0.012;
+      else { this.yaw += horizontalMove * 0.01; this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch + verticalMove * 0.01)); }
     });
-    const up = () => {
+    const release = () => {
       if (mode === 'head') this.save();
       mode = '';
       this.dragging = false;
-      cv.style.cursor = 'grab';
+      canvas.style.cursor = 'grab';
     };
-    cv.addEventListener('pointerup', up);
-    cv.addEventListener('pointercancel', up);
-    cv.addEventListener('dblclick', () => { this.head = HEAD; this.yaw = 0; this.pitch = TILT; up(); });
+    canvas.addEventListener('pointerup', release);
+    canvas.addEventListener('pointercancel', release);
+    canvas.addEventListener('dblclick', () => { this.head = HEAD; this.yaw = 0; this.pitch = TILT; release(); });
   }
 
   /** Saves the choices (not HOLD). Why: the face opens with them. */
@@ -296,33 +296,33 @@ export class Sphere {
     try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head, treble: this.treble })); } catch {}
   }
 
-  /** Sets this.ms to the live meridians of one turn (COLS × SPEED) since CLEAR, the newest first. Gives how far the newest moved toward the next (in meridians). Why: draw and HOLD use it. */
+  /** Sets this.ms to the live meridians of one turn (MERIDIANS_PER_TURN × SPEED) since CLEAR, the newest first. Gives how far the newest moved toward the next (in meridians). Why: draw and HOLD use it. */
   private pick(): number {
-    const all = live.moments, ms = this.ms, cols = this.cols();
-    ms.length = 0;
+    const all = live.moments, meridians = this.ms, meridianCount = this.cols();
+    meridians.length = 0;
     if (this.slow === LONG) {
       // The second that fills is the play head. The seconds before it follow.
-      const f = live.filling, secs = live.seconds;
-      if (f && f.t > this.since) ms.push(f);
-      for (let k = secs.length - 1; k >= 0 && ms.length < cols && secs[k].t > this.since; k--) ms.push(secs[k]);
-      return f ? Math.min(1, (performance.now() - f.t) / SEC_MS) : 0;
+      const filling = live.filling, seconds = live.seconds;
+      if (filling && filling.t > this.since) meridians.push(filling);
+      for (let secondIndex = seconds.length - 1; secondIndex >= 0 && meridians.length < meridianCount && seconds[secondIndex].t > this.since; secondIndex--) meridians.push(seconds[secondIndex]);
+      return filling ? Math.min(1, (performance.now() - filling.t) / SECOND_MILLISECONDS) : 0;
     }
-    for (let k = all.length - 1; k >= 0 && ms.length < cols && all[k].t > this.since; k--) ms.push(all[k]);
+    for (let momentIndex = all.length - 1; momentIndex >= 0 && meridians.length < meridianCount && all[momentIndex].t > this.since; momentIndex--) meridians.push(all[momentIndex]);
     return live.due;
   }
 
   /** Gives the meridians in one turn. Why: the speed sets it. */
-  private cols(): number { return this.slow === LONG ? LONG : Math.round(COLS * this.slow); }
+  private cols(): number { return this.slow === LONG ? LONG : Math.round(MERIDIANS_PER_TURN * this.slow); }
 
   /** Lights the keys of the current choices. Why: after each key press. */
   private keys(): void {
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((k) => {
-      const [what, v] = k.dataset.vizSphere!.split(':');
+    this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((keyElement) => {
+      const [what, value] = keyElement.dataset.vizSphere!.split(':');
       const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'pop' ? false
-        : what === 'treble' ? this.treble === v : what === 'show' ? this.show === v
-        : what === 'heat' ? this.heat === v : what === 'slow' ? this.slow === Number(v) : this.exag === Number(v);
-      k.classList.toggle('active', on);
-      k.setAttribute('aria-pressed', String(on));
+        : what === 'treble' ? this.treble === value : what === 'show' ? this.show === value
+        : what === 'heat' ? this.heat === value : what === 'slow' ? this.slow === Number(value) : this.exag === Number(value);
+      keyElement.classList.toggle('active', on);
+      keyElement.setAttribute('aria-pressed', String(on));
     });
   }
 
@@ -331,9 +331,9 @@ export class Sphere {
     // 1/16 and 1/32 move very little: ten pictures each second (a turn is 5120 meridians), each frame during a drag.
     if (this.slow >= 16 && this.slow !== LONG && !this.dragging && now - this.drawnAt < 100) return;
     this.drawnAt = now;
-    const dt = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
+    const elapsedSeconds = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
-    const c = theme(this.cv);
+    const colours = theme(this.cv);
     // The first draw decides the kind of context for the life of the canvas: WebGL2 if it can, else 2D.
     if (this.gl === undefined) {
       this.gl = GlBatch.on(this.cv);
@@ -341,186 +341,186 @@ export class Sphere {
     }
     // While the WebGL context is lost, the existing 2D path draws on the canvas under it (lostChange).
     const gl = this.gl && !this.gl.lost ? this.gl : null;
-    let g: CanvasRenderingContext2D | null = null, w: number, h: number;
+    let context: CanvasRenderingContext2D | null = null, width: number, height: number;
     if (gl) {
       const size = screenSize(this.cv);
       if (!size || !gl.begin(size[0], size[1])) return;
-      [w, h] = size;
+      [width, height] = size;
     } else if (this.gl && this.back) {
       // The size of the WebGL canvas's box (the 2D one is laid over it in the same box).
       const size = screenSize(this.cv);
-      g = size && this.back.getContext('2d');
-      if (!size || !g) return;
-      [w, h] = size;
-      const b = this.back;
-      if (b.width !== w || b.height !== h) { b.width = w; b.height = h; }
-      g.globalAlpha = 1;
-      g.clearRect(0, 0, w, h);
+      context = size && this.back.getContext('2d');
+      if (!size || !context) return;
+      [width, height] = size;
+      const backCanvas = this.back;
+      if (backCanvas.width !== width || backCanvas.height !== height) { backCanvas.width = width; backCanvas.height = height; }
+      context.globalAlpha = 1;
+      context.clearRect(0, 0, width, height);
     } else {
-      const s = screen(this.cv, c);
-      if (!s) return;
-      ({ g, w, h } = s);
+      const sized = screen(this.cv, colours);
+      if (!sized) return;
+      ({ g: context, w: width, h: height } = sized);
     }
-    const scale = HEATS.find((x) => x.id === this.heat)?.stops;
+    const scale = HEATS.find((heatScale) => heatScale.id === this.heat)?.stops;
     // Each scale is on the clear screen (the canvas's CSS background, --viz-screen).
-    const body = c.bg;
+    const body = colours.bg;
     // Live: the newest first. Held: the moments held, still turning at the speed of the moments.
-    let ms: Moment[], spin: number;
-    if (this.hold) { this.turn += dt * (this.slow === LONG ? 1000 / SEC_MS : HZ); ms = this.held; spin = this.turn; }
-    else { spin = this.pick(); ms = this.ms; }
+    let meridians: Moment[], spin: number;
+    if (this.hold) { this.turn += elapsedSeconds * (this.slow === LONG ? 1000 / SECOND_MILLISECONDS : MOMENTS_PER_SECOND); meridians = this.held; spin = this.turn; }
+    else { spin = this.pick(); meridians = this.ms; }
 
     const lift = EXAG_STEP * this.exag;
-    const R = 1.1 * Math.min(w, h) / (2 * (1 + lift * 0.85)); // 10 % larger (user, 2026-12-05).
-    const cx = w / 2, cy = h / 2 + R * 0.06;
-    const ct = Math.cos(this.pitch), st = Math.sin(this.pitch), cyw = Math.cos(this.yaw), syw = Math.sin(this.yaw);
+    const radius = 1.1 * Math.min(width, height) / (2 * (1 + lift * 0.85)); // 10 % larger (user, 2026-12-05).
+    const centreHorizontal = width / 2, centreVertical = height / 2 + radius * 0.06;
+    const cosinePitch = Math.cos(this.pitch), sinePitch = Math.sin(this.pitch), cosineYaw = Math.cos(this.yaw), sineYaw = Math.sin(this.yaw);
     this.headN = 0;
     // The coordinates by side (back, front) × age × level. Each bucket is filled or stroked as one path.
     const bins = this.bins;
-    for (const b of bins) b.length = 0;
-    const dot = Math.max(1, R / 110);
-    let { xs, ys, pxs, pys } = this;
-    const cols = this.cols();
-    const span = Math.max(1, Math.floor(cols * SPAN));
-    const n = Math.min(span, ms.length);
-    for (let i = 0; i < n; i++) {
-      const mo = ms[i];
-      const lon = this.head - ((i + spin) / cols) * 2 * Math.PI;
-      const cl = Math.cos(lon), sl = Math.sin(lon);
-      const ageBin = Math.min(AGES - 1, Math.floor((i / span) * AGES));
-      for (let b = 0; b < BANDS; b++) {
-        const lv = mo.bands[b];
-        const r = 1 + lift * lv * lv;
-        const [cy0, sy0] = lat[this.treble === 'n' ? BANDS - 1 - b : b];
-        const x0 = sy0 * sl * r, y = cy0 * r, z0 = sy0 * cl * r;
+    for (const bucket of bins) bucket.length = 0;
+    const dot = Math.max(1, radius / 110);
+    let { xs: horizontalPositions, ys: verticalPositions, pxs: previousHorizontalPositions, pys: previousVerticalPositions } = this;
+    const meridianCount = this.cols();
+    const span = Math.max(1, Math.floor(meridianCount * SPAN));
+    const meridiansDrawn = Math.min(span, meridians.length);
+    for (let meridianIndex = 0; meridianIndex < meridiansDrawn; meridianIndex++) {
+      const meridian = meridians[meridianIndex];
+      const longitude = this.head - ((meridianIndex + spin) / meridianCount) * 2 * Math.PI;
+      const cosineLongitude = Math.cos(longitude), sineLongitude = Math.sin(longitude);
+      const ageBin = Math.min(AGES - 1, Math.floor((meridianIndex / span) * AGES));
+      for (let band = 0; band < BANDS; band++) {
+        const level = meridian.bands[band];
+        const radialDistance = 1 + lift * level * level;
+        const [cosineLatitude, sineLatitude] = latitudes[this.treble === 'n' ? BANDS - 1 - band : band];
+        const unturnedHorizontal = sineLatitude * sineLongitude * radialDistance, vertical = cosineLatitude * radialDistance, unturnedDepth = sineLatitude * cosineLongitude * radialDistance;
         // The view: turned about the vertical axis, then tilted toward the viewer.
-        const x = x0 * cyw + z0 * syw, z = -x0 * syw + z0 * cyw;
-        xs[b] = cx + x * R; ys[b] = cy - (y * ct - z * st) * R;
-        const side = y * st + z * ct >= 0 ? 1 : 0;
-        if (i === 0) { this.headPts[this.headN++] = xs[b]; this.headPts[this.headN++] = ys[b]; }
-        const lvBin = Math.min(LEVELS - 1, Math.floor(lv * LEVELS));
+        const horizontal = unturnedHorizontal * cosineYaw + unturnedDepth * sineYaw, depth = -unturnedHorizontal * sineYaw + unturnedDepth * cosineYaw;
+        horizontalPositions[band] = centreHorizontal + horizontal * radius; verticalPositions[band] = centreVertical - (vertical * cosinePitch - depth * sinePitch) * radius;
+        const side = vertical * sinePitch + depth * cosinePitch >= 0 ? 1 : 0;
+        if (meridianIndex === 0) { this.headPts[this.headN++] = horizontalPositions[band]; this.headPts[this.headN++] = verticalPositions[band]; }
+        const levelBin = Math.min(LEVELS - 1, Math.floor(level * LEVELS));
         if (this.show === 'faces') {
           // The play head is a line. Each other meridian is a strip of faces to the meridian before it (newer).
-          if (b === 0) continue;
-          if (i === 0) { bins[BUCKETS + side].push(xs[b - 1], ys[b - 1], xs[b], ys[b]); continue; }
-          const fl = Math.min(LEVELS - 1, Math.floor(Math.max(lv, mo.bands[b - 1], ms[i - 1].bands[b], ms[i - 1].bands[b - 1]) * LEVELS));
-          bins[(side * AGES + ageBin) * LEVELS + fl].push(xs[b - 1], ys[b - 1], xs[b], ys[b], pxs[b], pys[b], pxs[b - 1], pys[b - 1]);
+          if (band === 0) continue;
+          if (meridianIndex === 0) { bins[BUCKETS + side].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band]); continue; }
+          const faceLevel = Math.min(LEVELS - 1, Math.floor(Math.max(level, meridian.bands[band - 1], meridians[meridianIndex - 1].bands[band], meridians[meridianIndex - 1].bands[band - 1]) * LEVELS));
+          bins[(side * AGES + ageBin) * LEVELS + faceLevel].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band], previousHorizontalPositions[band], previousVerticalPositions[band], previousHorizontalPositions[band - 1], previousVerticalPositions[band - 1]);
         } else if (this.show === 'lines') {
-          if (b === 0) continue;
-          const k = i === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + Math.max(lvBin, Math.min(LEVELS - 1, Math.floor(mo.bands[b - 1] * LEVELS)));
-          bins[k].push(xs[b - 1], ys[b - 1], xs[b], ys[b]);
+          if (band === 0) continue;
+          const bucketIndex = meridianIndex === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + Math.max(levelBin, Math.min(LEVELS - 1, Math.floor(meridian.bands[band - 1] * LEVELS)));
+          bins[bucketIndex].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band]);
         } else {
-          bins[i === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + lvBin].push(xs[b], ys[b], dot * (1 + 1.5 * lv));
+          bins[meridianIndex === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + levelBin].push(horizontalPositions[band], verticalPositions[band], dot * (1 + 1.5 * level));
         }
       }
-      [xs, pxs] = [pxs, xs]; [ys, pys] = [pys, ys];
+      [horizontalPositions, previousHorizontalPositions] = [previousHorizontalPositions, horizontalPositions]; [verticalPositions, previousVerticalPositions] = [previousVerticalPositions, verticalPositions];
     }
-    const lw = Math.max(1, R / 220);
+    const lineWidth = Math.max(1, radius / 220);
     // The alpha of the next bucket (the 2D context's globalAlpha, kept here for the WebGL batches too).
     let alpha = 1;
-    const t = this.tris;
+    const triangles = this.tris;
     // Draw one bucket: as one WebGL batch (each pixel one time, as one 2D path), or as the context's own path (no Path2D).
-    const put = (q: number[], col: string, width: number, head = false) => {
-      if (!q.length) return;
+    const put = (coordinates: number[], fillColour: string, width: number, head = false) => {
+      if (!coordinates.length) return;
       if (gl) {
-        t.clear();
-        if (this.show === 'faces' && !head) for (let j = 0; j < q.length; j += 8) t.quad(q[j], q[j + 1], q[j + 2], q[j + 3], q[j + 4], q[j + 5], q[j + 6], q[j + 7]);
-        else if (this.show !== 'dots') for (let j = 0; j < q.length; j += 4) t.line(q[j], q[j + 1], q[j + 2], q[j + 3], width);
-        else for (let j = 0; j < q.length; j += 3) t.square(q[j], q[j + 1], q[j + 2]);
-        gl.fill(t, col, alpha);
+        triangles.clear();
+        if (this.show === 'faces' && !head) for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 8) triangles.quad(coordinates[coordinateIndex], coordinates[coordinateIndex + 1], coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 3], coordinates[coordinateIndex + 4], coordinates[coordinateIndex + 5], coordinates[coordinateIndex + 6], coordinates[coordinateIndex + 7]);
+        else if (this.show !== 'dots') for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 4) triangles.line(coordinates[coordinateIndex], coordinates[coordinateIndex + 1], coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 3], width);
+        else for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 3) triangles.square(coordinates[coordinateIndex], coordinates[coordinateIndex + 1], coordinates[coordinateIndex + 2]);
+        gl.fill(triangles, fillColour, alpha);
         return;
       }
-      if (!g) return;
-      g.globalAlpha = alpha;
-      g.beginPath();
+      if (!context) return;
+      context.globalAlpha = alpha;
+      context.beginPath();
       if (this.show === 'faces' && !head) {
-        for (let j = 0; j < q.length; j += 8) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); g.lineTo(q[j + 4], q[j + 5]); g.lineTo(q[j + 6], q[j + 7]); g.closePath(); }
-        g.fillStyle = col; g.fill();
+        for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 8) { context.moveTo(coordinates[coordinateIndex], coordinates[coordinateIndex + 1]); context.lineTo(coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 3]); context.lineTo(coordinates[coordinateIndex + 4], coordinates[coordinateIndex + 5]); context.lineTo(coordinates[coordinateIndex + 6], coordinates[coordinateIndex + 7]); context.closePath(); }
+        context.fillStyle = fillColour; context.fill();
       } else if (this.show !== 'dots') {
-        for (let j = 0; j < q.length; j += 4) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); }
-        g.strokeStyle = col; g.lineWidth = width; g.stroke();
+        for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 4) { context.moveTo(coordinates[coordinateIndex], coordinates[coordinateIndex + 1]); context.lineTo(coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 3]); }
+        context.strokeStyle = fillColour; context.lineWidth = width; context.stroke();
       } else {
-        for (let j = 0; j < q.length; j += 3) g.rect(q[j] - q[j + 2] / 2, q[j + 1] - q[j + 2] / 2, q[j + 2], q[j + 2]);
-        g.fillStyle = col; g.fill();
+        for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 3) context.rect(coordinates[coordinateIndex] - coordinates[coordinateIndex + 2] / 2, coordinates[coordinateIndex + 1] - coordinates[coordinateIndex + 2] / 2, coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 2]);
+        context.fillStyle = fillColour; context.fill();
       }
     };
-    const paint = (side: number, k: number) => {
-      for (let a = 0; a < AGES; a++) for (let l = 0; l < LEVELS; l++) {
-        const v = (l + 0.5) / LEVELS;
+    const paint = (side: number, strength: number) => {
+      for (let ageIndex = 0; ageIndex < AGES; ageIndex++) for (let levelIndex = 0; levelIndex < LEVELS; levelIndex++) {
+        const level = (levelIndex + 0.5) / LEVELS;
         // Slow fade to half over the first 80 % of the history, then fast to nothing.
-        const f = (a + 0.5) / AGES;
-        const age = f < FADE_AT ? 1 - (0.5 * f) / FADE_AT : 0.5 * (1 - (f - FADE_AT) / (1 - FADE_AT));
-        alpha = k * age * (scale ? 0.35 + 0.65 * v : 0.15 + 0.85 * v);
-        put(bins[(side * AGES + a) * LEVELS + l], scale ? colour(scale, v) : l >= LEVELS - 2 ? c.hot : c.ink, lw);
+        const ageFraction = (ageIndex + 0.5) / AGES;
+        const age = ageFraction < FADE_AT ? 1 - (0.5 * ageFraction) / FADE_AT : 0.5 * (1 - (ageFraction - FADE_AT) / (1 - FADE_AT));
+        alpha = strength * age * (scale ? 0.35 + 0.65 * level : 0.15 + 0.85 * level);
+        put(bins[(side * AGES + ageIndex) * LEVELS + levelIndex], scale ? colour(scale, level) : levelIndex >= LEVELS - 2 ? colours.hot : colours.ink, lineWidth);
       }
       // The play head.
-      alpha = k;
-      put(bins[BUCKETS + side], c.hot, lw * 2, true);
+      alpha = strength;
+      put(bins[BUCKETS + side], colours.hot, lineWidth * 2, true);
     };
     // The reference circles of latitude on the unit sphere (no level lift), split into the far and the near side.
-    const gridSegs: [number[], number[]] = [[], []];
+    const gridSegments: [number[], number[]] = [[], []];
     const labels: [number, number, string][] = [];
-    for (const [f, name] of GRID_HZ) {
-      const tb = Math.log(f / F_LO) / Math.log(F_HI / F_LO);
-      const th = (this.treble === 'n' ? 1 - tb : tb) * Math.PI;
-      const cy0 = Math.cos(th), sy0 = Math.sin(th);
-      let px = 0, py = 0, pside = -1, best = -Infinity, lx = 0, ly = 0;
-      for (let k = 0; k <= GRID_STEPS; k++) {
-        const lon = (k / GRID_STEPS) * 2 * Math.PI;
-        const x0 = sy0 * Math.sin(lon), z0 = sy0 * Math.cos(lon);
-        const x = x0 * cyw + z0 * syw, z = -x0 * syw + z0 * cyw;
-        const sx = cx + x * R, sy = cy - (cy0 * ct - z * st) * R;
-        const side = cy0 * st + z * ct >= 0 ? 1 : 0;
-        if (k > 0 && side === pside) gridSegs[side].push(px, py, sx, sy);
+    for (const [frequency, name] of GRID_HERTZ) {
+      const bandPosition = Math.log(frequency / LOWEST_FREQUENCY) / Math.log(HIGHEST_FREQUENCY / LOWEST_FREQUENCY);
+      const polarAngle = (this.treble === 'n' ? 1 - bandPosition : bandPosition) * Math.PI;
+      const cosineLatitude = Math.cos(polarAngle), sineLatitude = Math.sin(polarAngle);
+      let previousHorizontal = 0, previousVertical = 0, previousSide = -1, best = -Infinity, labelHorizontal = 0, labelVertical = 0;
+      for (let step = 0; step <= GRID_STEPS; step++) {
+        const longitude = (step / GRID_STEPS) * 2 * Math.PI;
+        const unturnedHorizontal = sineLatitude * Math.sin(longitude), unturnedDepth = sineLatitude * Math.cos(longitude);
+        const horizontal = unturnedHorizontal * cosineYaw + unturnedDepth * sineYaw, depth = -unturnedHorizontal * sineYaw + unturnedDepth * cosineYaw;
+        const screenHorizontal = centreHorizontal + horizontal * radius, screenVertical = centreVertical - (cosineLatitude * cosinePitch - depth * sinePitch) * radius;
+        const side = cosineLatitude * sinePitch + depth * cosinePitch >= 0 ? 1 : 0;
+        if (step > 0 && side === previousSide) gridSegments[side].push(previousHorizontal, previousVertical, screenHorizontal, screenVertical);
         // its name at the right limb of the near side
-        if (side === 1 && x > best) { best = x; lx = sx; ly = sy; }
-        px = sx; py = sy; pside = side;
+        if (side === 1 && horizontal > best) { best = horizontal; labelHorizontal = screenHorizontal; labelVertical = screenVertical; }
+        previousHorizontal = screenHorizontal; previousVertical = screenVertical; previousSide = side;
       }
-      if (best > -Infinity) labels.push([lx, ly, name]);
+      if (best > -Infinity) labels.push([labelHorizontal, labelVertical, name]);
     }
-    const grid = (q: number[], a: number) => {
-      if (!q.length) return;
-      if (gl) { t.clear(); for (let j = 0; j < q.length; j += 4) t.line(q[j], q[j + 1], q[j + 2], q[j + 3], lw); gl.fill(t, c.grid, a); return; }
-      if (!g) return;
-      g.globalAlpha = a; g.beginPath();
-      for (let j = 0; j < q.length; j += 4) { g.moveTo(q[j], q[j + 1]); g.lineTo(q[j + 2], q[j + 3]); }
-      g.strokeStyle = c.grid; g.lineWidth = lw; g.stroke();
+    const grid = (coordinates: number[], strength: number) => {
+      if (!coordinates.length) return;
+      if (gl) { triangles.clear(); for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 4) triangles.line(coordinates[coordinateIndex], coordinates[coordinateIndex + 1], coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 3], lineWidth); gl.fill(triangles, colours.grid, strength); return; }
+      if (!context) return;
+      context.globalAlpha = strength; context.beginPath();
+      for (let coordinateIndex = 0; coordinateIndex < coordinates.length; coordinateIndex += 4) { context.moveTo(coordinates[coordinateIndex], coordinates[coordinateIndex + 1]); context.lineTo(coordinates[coordinateIndex + 2], coordinates[coordinateIndex + 3]); }
+      context.strokeStyle = colours.grid; context.lineWidth = lineWidth; context.stroke();
     };
-    grid(gridSegs[0], 0.35);
+    grid(gridSegments[0], 0.35);
     paint(0, 0.22);
     // The body of the sphere, between the far side and the near side: a faint wash of the clear screen (no black
-    // disc). The far side is dimmer, so the near side is easy to read on top of it.
+    // circle). The far side is dimmer, so the near side is easy to read on top of it.
     if (gl) {
-      gl.fill(t.clear().disc(cx, cy, R * 0.99), body, 0.8);
-      gl.fill(t.clear().ring(cx, cy, R * 0.99, 1), c.grid, 0.5);
-    } else if (g) {
-      g.globalAlpha = 0.8;
-      g.fillStyle = body;
-      g.beginPath(); g.arc(cx, cy, R * 0.99, 0, 2 * Math.PI); g.fill();
-      g.globalAlpha = 0.5; g.strokeStyle = c.grid; g.lineWidth = 1; g.stroke();
+      gl.fill(triangles.clear().disc(centreHorizontal, centreVertical, radius * 0.99), body, 0.8);
+      gl.fill(triangles.clear().ring(centreHorizontal, centreVertical, radius * 0.99, 1), colours.grid, 0.5);
+    } else if (context) {
+      context.globalAlpha = 0.8;
+      context.fillStyle = body;
+      context.beginPath(); context.arc(centreHorizontal, centreVertical, radius * 0.99, 0, 2 * Math.PI); context.fill();
+      context.globalAlpha = 0.5; context.strokeStyle = colours.grid; context.lineWidth = 1; context.stroke();
     }
-    grid(gridSegs[1], 0.9);
+    grid(gridSegments[1], 0.9);
     paint(1, 1);
-    if (g) g.globalAlpha = 1;
-    this.hzLabels(labels, w, h);
+    if (context) context.globalAlpha = 1;
+    this.hzLabels(labels, width, height);
   }
 
-  /** The names of the reference circles (100, 500, 1k, 5k, 10k) in the screen's HTML over the canvas (WebGL has no text). */
+  /** The names of the reference circles (100, 500, 1k, 5k, 10k) in the screen's HTML (HyperText Markup Language) over the canvas (WebGL has no text). */
   private hzEls: HTMLElement[] = [];
   /** Moves the names to their circles. Why: draw calls it each frame; only a moved name is written. */
-  private hzLabels(labels: [number, number, string][], w: number, h: number): void {
+  private hzLabels(labels: [number, number, string][], width: number, height: number): void {
     const host = this.cv.parentElement;
     if (!host) return;
-    while (this.hzEls.length < GRID_HZ.length) {
-      const e = document.createElement('span');
-      e.className = 'viz-sphere-hz';
-      host.append(e);
-      this.hzEls.push(e);
+    while (this.hzEls.length < GRID_HERTZ.length) {
+      const labelElement = document.createElement('span');
+      labelElement.className = 'viz-sphere-hz';
+      host.append(labelElement);
+      this.hzEls.push(labelElement);
     }
-    this.hzEls.forEach((e, i) => {
-      const l = labels.find((x) => x[2] === GRID_HZ[i][1]);
-      const css = l ? `left:${((l[0] / w) * 100).toFixed(1)}%;top:${((l[1] / h) * 100).toFixed(1)}%` : 'display:none';
-      if (e.getAttribute('style') !== css) e.setAttribute('style', css);
-      if (e.textContent !== GRID_HZ[i][1]) e.textContent = GRID_HZ[i][1];
+    this.hzEls.forEach((labelElement, labelIndex) => {
+      const placed = labels.find((candidate) => candidate[2] === GRID_HERTZ[labelIndex][1]);
+      const css = placed ? `left:${((placed[0] / width) * 100).toFixed(1)}%;top:${((placed[1] / height) * 100).toFixed(1)}%` : 'display:none';
+      if (labelElement.getAttribute('style') !== css) labelElement.setAttribute('style', css);
+      if (labelElement.textContent !== GRID_HERTZ[labelIndex][1]) labelElement.textContent = GRID_HERTZ[labelIndex][1];
     });
   }
 }

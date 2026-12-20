@@ -3,19 +3,19 @@
  * The live records that each visualizer draws: the analysis of the input into moments.
  *
  * VISUALIZER.Like.audio's viewers draw records that a host gives them (a sample library, one row for each sound).
- * Here a record is a moment of what the XTM meters (XtmAudioEngine.blockTaps: the sound card, a browser tab or an MXL
- * flow), 24 each second. The fields of a moment:
- * - level: the loudness, RMS 0 … 1 over −60 … 0 dBFS.
- * - bright: the spectral centroid, log 50 Hz … 12 kHz.
+ * Here a record is a moment of what the XTM (Ward-Beck XTM console) meters (XtmAudioEngine.blockTaps: the sound card, a browser tab or an
+ * MXL (Media eXchange Layer) flow), 24 each second. The fields of a moment:
+ * - level: the loudness, RMS (root mean square) 0 … 1 over −60 … 0 decibels full scale.
+ * - bright: the spectral centroid, logarithmic 50 hertz … 12 kilohertz.
  * - noisy: the spectral flatness (0 a tone, 1 noise).
  * - flux: how much the spectrum changed since the last moment.
  * - wide: side over mid (0 mono, 1 all side).
- * - zcr: the zero crossings for each sample (0 … 0.5, × 2).
- * - peaky: the kurtosis of the samples, log (0 smooth … 1 spiky).
- * - pc / clarity: the loudest pitch class (0 = C) and its share of the 12 (how clearly tonal).
- * - bands: 96 log-spaced band levels, 30 Hz … 16 kHz, 0 … 1 over −96 … −12 dB (the spectrum).
+ * - `zcr`: the zero crossing rate, for each sample (0 … 0.5, × 2).
+ * - peaky: the kurtosis of the samples, logarithmic (0 smooth … 1 spiky).
+ * - `pc` / clarity: the loudest pitch class (0 = C) and its share of the 12 (how clearly tonal).
+ * - bands: 96 logarithmically spaced band levels, 30 hertz … 16 kilohertz, 0 … 1 over −96 … −12 decibels (the spectrum).
  *
- * Why: one analysis feeds all six modules, so the FFT runs once. It is lazy (XTM docs/DESIGN.md §6): the tap, the
+ * Why: one analysis feeds all six modules, so the FFT (Fast Fourier Transform) runs once. It is lazy (XTM docs/DESIGN.md §6): the tap, the
  * FFT and the frame loop run only while a visualizer is on the screen. One loop analyses once, then draws each
  * visualizer that shows. Used by: each face file of this folder.
  */
@@ -30,41 +30,41 @@ export { LONG, SLOWS, SPHERE_SLOWS, slowLabel, spanWords, speedGroup } from './s
 export { type Ink, theme, screenHtml, screen, screenSize } from './screen';
 export { view3, orbit } from './view3d';
 
-/** The length of the main FFT, in samples. Why: 23.4 Hz for each bin at 48 kHz is enough above BASS_HZ. */
-export const N = 2048;
+/** The length of the main FFT, in samples. Why: 23.4 hertz for each bin at 48 kilohertz is enough above BASS_TOP_HERTZ. */
+export const FRAME_LENGTH = 2048;
 /**
- * The length of the bass FFT: two times N.
+ * The length of the bass FFT: two times FRAME_LENGTH.
  *
- * Why: the user asked for it (user, 2026-12-08: "2x the FFT … on the bass"). The bands below BASS_HZ come from a
- * 4096-point FFT of the same samples (11.7 Hz for each bin at 48 kHz, not 23.4). The other bands use the 2048 FFT.
+ * Why: the user asked for it (user, 2026-12-08: "2x the FFT … on the bass"). The bands below BASS_TOP_HERTZ come from a
+ * 4096-point FFT of the same samples (11.7 hertz for each bin at 48 kilohertz, not 23.4). The other bands use the 2048 FFT.
  */
-const BASS_N = 2 * N;
-/** The top of the bands that use the bass FFT, in Hz. Why: see BASS_N. */
-const BASS_HZ = 400;
+const BASS_FRAME_LENGTH = 2 * FRAME_LENGTH;
+/** The top of the bands that use the bass FFT, in hertz. Why: see BASS_FRAME_LENGTH. */
+const BASS_TOP_HERTZ = 400;
 /** The number of spectrum bands. Why: CM-13 draws one point for each band on each meridian. */
 export const BANDS = 96;
 /** The moments in each second. Why: the faces calculate their spans from it. */
-export const HZ = 24;
+export const MOMENTS_PER_SECOND = 24;
 /**
- * The number of moments kept: 214 s.
+ * The number of moments kept: 214 seconds.
  *
- * Why: CM-13 at 1/32 must go fully round (160 meridians × 32 = 213 s, less than the five-minute history), and CM-8/9
- * at 1/4 must show their 40 s.
+ * Why: CM-13 at 1/32 must go fully round (160 meridians × 32 = 213 seconds, less than the five-minute history), and CM-8/9
+ * at 1/4 must show their 40 seconds.
  */
-export const KEEP = HZ * 214;
-/** The moments that most visualizers show: the last 10 s. Why: only CM-13 goes further back. */
-export const RECENT = HZ * 10;
-/** The max. number of moments made in one frame (when a view comes back on the screen). Why: a long catch-up must not stop the page. */
-const CATCH_UP = HZ * 10;
-/** The range of the bands, in Hz. Why: the spectrum shows 30 Hz … 16 kHz. */
-export const F_LO = 30, F_HI = 16000;
-/** The dB range of a band (0 … 1 over −96 … −12 dB). Why: the bands are normalized into 0 … 1. */
-const DB_LO = -96, DB_HI = -12;
+export const KEEP = MOMENTS_PER_SECOND * 214;
+/** The moments that most visualizers show: the last 10 seconds. Why: only CM-13 goes further back. */
+export const RECENT = MOMENTS_PER_SECOND * 10;
+/** The most moments made in one frame (when a view comes back on the screen). Why: a long catch-up must not stop the page. */
+const CATCH_UP = MOMENTS_PER_SECOND * 10;
+/** The range of the bands, in hertz. Why: the spectrum shows 30 hertz … 16 kilohertz. */
+export const LOWEST_FREQUENCY = 30, HIGHEST_FREQUENCY = 16000;
+/** The decibel range of a band (0 … 1 over −96 … −12 decibels). Why: the bands are normalized into 0 … 1. */
+const DECIBEL_FLOOR = -96, DECIBEL_CEILING = -12;
 
 /**
  * One moment of the input (see the file comment for the fields).
  *
- * t is the time in ms (performance.now). live is false when no audio came in the last 300 ms.
+ * `t` is the time in milliseconds (performance.now). live is false when no audio came in the last 300 milliseconds.
  */
 export interface Moment {
   t: number;
@@ -75,19 +75,19 @@ export interface Moment {
 }
 
 
-/** The length of one moment of the long buffer, in ms (one second). Why: SPEED 1/360 shows one point for each second. */
-export const SEC_MS = 1000;
-/** The max. age of the long buffer, in ms. Why: no analyzer keeps more than five minutes (five-minute history). */
-const LONG_KEEP_MS = 5 * 60 * 1000;
-/** Gives the moments that a scatter at the speed `slow` shows, the oldest first: FULL the last 10 s, ×2 5 s … 1/4 40 s, LONG the seconds. Why: CM-8 and CM-9 draw them. */
+/** The length of one moment of the long buffer, in milliseconds (one second). Why: SPEED 1/360 shows one point for each second. */
+export const SECOND_MILLISECONDS = 1000;
+/** The greatest age of the long buffer, in milliseconds. Why: no analyzer keeps more than five minutes (five-minute history). */
+const LONG_KEEP_MILLISECONDS = 5 * 60 * 1000;
+/** Gives the moments that a scatter at the speed `slow` shows, the oldest first: FULL the last 10 seconds, ×2 5 seconds … 1/4 40 seconds, LONG the seconds. Why: CM-8 and CM-9 draw them. */
 export const span = (slow: number): Moment[] => {
   if (slow === LONG) return live.filling ? [...live.seconds, live.filling] : live.seconds;
-  const ms = live.moments, n = Math.round(RECENT * slow);
-  return ms.length > n ? ms.slice(ms.length - n) : ms;
+  const moments = live.moments, momentCount = Math.round(RECENT * slow);
+  return moments.length > momentCount ? moments.slice(moments.length - momentCount) : moments;
 };
 
-/** Keeps v in 0 … 1. Why: each field of a moment is 0 … 1. */
-const clamp01 = (v: number) => (v > 1 ? 1 : v > 0 ? v : 0);
+/** Keeps the value in 0 … 1. Why: each field of a moment is 0 … 1. */
+const clamp01 = (value: number) => (value > 1 ? 1 : value > 0 ? value : 0);
 /** The draw function of one visualizer, called with the frame time. */
 type Draw = (now: number) => void;
 
@@ -97,9 +97,9 @@ type Draw = (now: number) => void;
  * Why: the visualizers share one analysis. There is one object, `live`.
  */
 class Live {
-  /** The last BASS_N samples of L and R. `second` holds the last second of L+R for the Examiner's ring. */
-  readonly l = new Float32Array(BASS_N);
-  readonly r = new Float32Array(BASS_N);
+  /** The last BASS_FRAME_LENGTH samples of left and right. `second` holds the last second of left plus right for the Examiner's ring. */
+  readonly l = new Float32Array(BASS_FRAME_LENGTH);
+  readonly r = new Float32Array(BASS_FRAME_LENGTH);
   at = 0;
   readonly second = new Float32Array(48000);
   secAt = 0;
@@ -125,13 +125,13 @@ class Live {
   private foldDue = 0;
   private foldAsked = false;
   private last = 0;
-  private re = new Float32Array(N);
-  private im = new Float32Array(N);
-  private hann = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (N - 1)));
-  private prev = new Float32Array(N / 2);
-  private bre = new Float32Array(BASS_N);
-  private bim = new Float32Array(BASS_N);
-  private bhann = Float32Array.from({ length: BASS_N }, (_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (BASS_N - 1)));
+  private re = new Float32Array(FRAME_LENGTH);
+  private im = new Float32Array(FRAME_LENGTH);
+  private hann = Float32Array.from({ length: FRAME_LENGTH }, (_, sampleIndex) => 0.5 - 0.5 * Math.cos((2 * Math.PI * sampleIndex) / (FRAME_LENGTH - 1)));
+  private prev = new Float32Array(FRAME_LENGTH / 2);
+  private bre = new Float32Array(BASS_FRAME_LENGTH);
+  private bim = new Float32Array(BASS_FRAME_LENGTH);
+  private bhann = Float32Array.from({ length: BASS_FRAME_LENGTH }, (_, sampleIndex) => 0.5 - 0.5 * Math.cos((2 * Math.PI * sampleIndex) / (BASS_FRAME_LENGTH - 1)));
   /** For each band: its first bin in the bass FFT, or -1 (the band uses the main FFT). */
   private bassEdges: Int32Array | null = null;
   private edges: Int32Array | null = null;
@@ -139,30 +139,30 @@ class Live {
   private shown = 0;
   private draws = new Map<Element, Draw>();
   private frames = new ShownFrames((now) => this.frame(now));
-  private tap = (l: Float32Array, r: Float32Array, rate: number) => this.push(l, r, rate);
+  private tap = (left: Float32Array, right: Float32Array, rate: number) => this.push(left, right, rate);
 
-  /** Calls `fn` in each frame while `el` shows. The tap runs while one or more visualizers show. Why: each face registers here. */
-  watch(el: Element, fn: Draw): void {
-    this.draws.set(el, fn);
-    this.frames.watch(el);
-    onShown(el, (on) => {
-      this.shown += on ? 1 : -1;
-      if (on && this.shown === 1) { audio.blockTaps.add(this.tap); this.last = 0; }
-      if (!on && this.shown === 0) audio.blockTaps.delete(this.tap);
+  /** Calls `draw` in each frame while `element` shows. The tap runs while one or more visualizers show. Why: each face registers here. */
+  watch(element: Element, draw: Draw): void {
+    this.draws.set(element, draw);
+    this.frames.watch(element);
+    onShown(element, (shownNow) => {
+      this.shown += shownNow ? 1 : -1;
+      if (shownNow && this.shown === 1) { audio.blockTaps.add(this.tap); this.last = 0; }
+      if (!shownNow && this.shown === 0) audio.blockTaps.delete(this.tap);
     });
   }
 
   /** Copies one block into the rings. Why: the engine's block tap calls it for each block. */
-  private push(l: Float32Array, r: Float32Array, rate: number): void {
+  private push(left: Float32Array, right: Float32Array, rate: number): void {
     this.rate = rate;
-    let at = this.at, s = this.secAt;
-    const sec = this.second, cap = Math.min(sec.length, rate);
-    for (let i = 0; i < l.length; i++) {
-      this.l[at] = l[i]; this.r[at] = r[i]; at = (at + 1) & (BASS_N - 1);
-      sec[s] = 0.5 * (l[i] + r[i]); s = (s + 1) % cap;
+    let at = this.at, secondAt = this.secAt;
+    const secondRing = this.second, ringLength = Math.min(secondRing.length, rate);
+    for (let sampleIndex = 0; sampleIndex < left.length; sampleIndex++) {
+      this.l[at] = left[sampleIndex]; this.r[at] = right[sampleIndex]; at = (at + 1) & (BASS_FRAME_LENGTH - 1);
+      secondRing[secondAt] = 0.5 * (left[sampleIndex] + right[sampleIndex]); secondAt = (secondAt + 1) % ringLength;
     }
-    this.at = at; this.secAt = s;
-    this.block = l;
+    this.at = at; this.secAt = secondAt;
+    this.block = left;
     this.blocks++;
     this.pushedAt = performance.now();
   }
@@ -170,117 +170,117 @@ class Live {
   /** Makes the moments that are due, asks for the fold when the browser is idle, then draws each visualizer that shows. Why: the frame loop calls it. */
   private frame(now: number): void {
     if (!this.last) this.last = now;
-    this.due = Math.min(this.due + ((now - this.last) / 1000) * HZ, CATCH_UP);
+    this.due = Math.min(this.due + ((now - this.last) / 1000) * MOMENTS_PER_SECOND, CATCH_UP);
     this.last = now;
     while (this.due >= 1) { this.moment(now); this.due -= 1; }
     if (now >= this.foldDue && !this.foldAsked) {
       this.foldAsked = true;
-      const go = () => { this.foldAsked = false; this.foldDue = performance.now() + SEC_MS; this.fold(performance.now()); };
-      if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 2 * SEC_MS }); else setTimeout(go, 50);
+      const runFold = () => { this.foldAsked = false; this.foldDue = performance.now() + SECOND_MILLISECONDS; this.fold(performance.now()); };
+      if ('requestIdleCallback' in window) requestIdleCallback(runFold, { timeout: 2 * SECOND_MILLISECONDS }); else setTimeout(runFold, 50);
     }
-    this.draws.forEach((fn, el) => { if (isShown(el)) fn(now); });
+    this.draws.forEach((draw, element) => { if (isShown(element)) draw(now); });
   }
 
   /** Adds the new moments into seconds. A full second goes on the long buffer. Seconds older than five minutes go. Why: the long buffer of SPEED 1/360. */
   private fold(now: number): void {
     const all = this.moments;
-    let k = all.length - 1;
-    while (k >= 0 && all[k].t > this.folded) k--;
-    for (k++; k < all.length; k++) {
-      const m = all[k];
-      this.folded = m.t;
-      let s = this.filling;
-      if (s && m.t - s.t >= SEC_MS) { this.seconds.push(s); s = this.filling = null; }
-      if (!s) { this.filling = { ...m, bands: new Float32Array(m.bands) }; this.foldN = 1; continue; }
-      const n = ++this.foldN, b = s.bands;
-      for (let i = 0; i < BANDS; i++) if (m.bands[i] > b[i]) b[i] = m.bands[i];
-      for (const f of SCALARS) s[f] += (m[f] - s[f]) / n;
-      if (m.live && !s.live) { s.live = true; s.pc = m.pc; }
+    let momentIndex = all.length - 1;
+    while (momentIndex >= 0 && all[momentIndex].t > this.folded) momentIndex--;
+    for (momentIndex++; momentIndex < all.length; momentIndex++) {
+      const moment = all[momentIndex];
+      this.folded = moment.t;
+      let second = this.filling;
+      if (second && moment.t - second.t >= SECOND_MILLISECONDS) { this.seconds.push(second); second = this.filling = null; }
+      if (!second) { this.filling = { ...moment, bands: new Float32Array(moment.bands) }; this.foldN = 1; continue; }
+      const foldCount = ++this.foldN, secondBands = second.bands;
+      for (let band = 0; band < BANDS; band++) if (moment.bands[band] > secondBands[band]) secondBands[band] = moment.bands[band];
+      for (const field of SCALARS) second[field] += (moment[field] - second[field]) / foldCount;
+      if (moment.live && !second.live) { second.live = true; second.pc = moment.pc; }
     }
     let old = 0;
-    while (old < this.seconds.length && now - this.seconds[old].t > LONG_KEEP_MS) old++;
+    while (old < this.seconds.length && now - this.seconds[old].t > LONG_KEEP_MILLISECONDS) old++;
     if (old) this.seconds.splice(0, old);
   }
 
-  /** Analyses the newest N samples into one moment (the FFTs, the bands and the fields). Why: frame calls it HZ times each second. */
+  /** Analyses the newest FRAME_LENGTH samples into one moment (the FFTs, the bands and the fields). Why: frame calls it MOMENTS_PER_SECOND times each second. */
   private moment(now: number): void {
-    const { re, im, hann, l, r } = this;
+    const { re: real, im: imaginary, hann: hannWindow, l: left, r: right } = this;
     const live = now - this.pushedAt < 300;
-    let ss = 0, mm = 0, sd = 0, zc = 0, m2 = 0, m4 = 0;
-    let prevS = 0;
-    for (let i = 0; i < N; i++) {
-      const j = (this.at + BASS_N - N + i) & (BASS_N - 1);
-      const m = 0.5 * (l[j] + r[j]), sdv = 0.5 * (l[j] - r[j]);
-      re[i] = live ? m * hann[i] : 0; im[i] = 0;
-      ss += m * m; mm += m * m; sd += sdv * sdv;
-      if (i && (m >= 0) !== (prevS >= 0)) zc++;
-      prevS = m;
+    let sumSquares = 0, midPower = 0, sidePower = 0, zeroCrossings = 0, secondMoment = 0, fourthMoment = 0;
+    let previousSample = 0;
+    for (let sampleIndex = 0; sampleIndex < FRAME_LENGTH; sampleIndex++) {
+      const ringIndex = (this.at + BASS_FRAME_LENGTH - FRAME_LENGTH + sampleIndex) & (BASS_FRAME_LENGTH - 1);
+      const mid = 0.5 * (left[ringIndex] + right[ringIndex]), side = 0.5 * (left[ringIndex] - right[ringIndex]);
+      real[sampleIndex] = live ? mid * hannWindow[sampleIndex] : 0; imaginary[sampleIndex] = 0;
+      sumSquares += mid * mid; midPower += mid * mid; sidePower += side * side;
+      if (sampleIndex && (mid >= 0) !== (previousSample >= 0)) zeroCrossings++;
+      previousSample = mid;
     }
-    const mean2 = ss / N;
-    for (let i = 0; i < N; i++) { const j = (this.at + BASS_N - N + i) & (BASS_N - 1); const m = 0.5 * (l[j] + r[j]); const q = m * m; m2 += q; m4 += q * q; }
-    fft(re, im);
+    const meanSquare = sumSquares / FRAME_LENGTH;
+    for (let sampleIndex = 0; sampleIndex < FRAME_LENGTH; sampleIndex++) { const ringIndex = (this.at + BASS_FRAME_LENGTH - FRAME_LENGTH + sampleIndex) & (BASS_FRAME_LENGTH - 1); const mid = 0.5 * (left[ringIndex] + right[ringIndex]); const square = mid * mid; secondMoment += square; fourthMoment += square * square; }
+    fft(real, imaginary);
     if (!this.edges || this.edgesRate !== this.rate) {
-      const bin = this.rate / N;
-      this.edges = Int32Array.from({ length: BANDS + 1 }, (_, b) =>
-        Math.max(1, Math.min(N / 2 - 1, Math.round((F_LO * Math.pow(F_HI / F_LO, b / BANDS)) / bin))));
+      const binHertz = this.rate / FRAME_LENGTH;
+      this.edges = Int32Array.from({ length: BANDS + 1 }, (_, band) =>
+        Math.max(1, Math.min(FRAME_LENGTH / 2 - 1, Math.round((LOWEST_FREQUENCY * Math.pow(HIGHEST_FREQUENCY / LOWEST_FREQUENCY, band / BANDS)) / binHertz))));
       this.edgesRate = this.rate;
       this.bassEdges = null;
     }
-    const half = N / 2, bin = this.rate / N, norm = 4 / (N * N);
-    let pSum = 0, pc = 0, logSum = 0, flux = 0;
+    const half = FRAME_LENGTH / 2, binHertz = this.rate / FRAME_LENGTH, powerScale = 4 / (FRAME_LENGTH * FRAME_LENGTH);
+    let powerSum = 0, weightedFrequency = 0, logSum = 0, flux = 0;
     const chroma = new Float32Array(12);
-    for (let k = 1; k < half; k++) {
-      const p = re[k] * re[k] + im[k] * im[k];
-      const mag = Math.sqrt(p);
-      pSum += p; pc += p * k * bin; logSum += Math.log(p + 1e-20);
-      const d = mag - this.prev[k]; if (d > 0) flux += d;
-      this.prev[k] = mag;
-      const f = k * bin;
-      if (f >= 55 && f <= 5000) chroma[((Math.round(12 * Math.log2(f / 440)) % 12) + 12 + 9) % 12] += p;
+    for (let bin = 1; bin < half; bin++) {
+      const power = real[bin] * real[bin] + imaginary[bin] * imaginary[bin];
+      const magnitude = Math.sqrt(power);
+      powerSum += power; weightedFrequency += power * bin * binHertz; logSum += Math.log(power + 1e-20);
+      const rise = magnitude - this.prev[bin]; if (rise > 0) flux += rise;
+      this.prev[bin] = magnitude;
+      const frequency = bin * binHertz;
+      if (frequency >= 55 && frequency <= 5000) chroma[((Math.round(12 * Math.log2(frequency / 440)) % 12) + 12 + 9) % 12] += power;
     }
-    // The bass FFT: all 4096 samples, for the bands below BASS_HZ.
-    const bb = this.bassEdges ??= Int32Array.from({ length: BANDS + 1 }, (_, b) => {
-      const f = F_LO * Math.pow(F_HI / F_LO, b / BANDS);
-      return f < BASS_HZ ? Math.max(1, Math.round(f / (this.rate / BASS_N))) : -1;
+    // The bass FFT: all 4096 samples, for the bands below BASS_TOP_HERTZ.
+    const bassEdges = this.bassEdges ??= Int32Array.from({ length: BANDS + 1 }, (_, band) => {
+      const frequency = LOWEST_FREQUENCY * Math.pow(HIGHEST_FREQUENCY / LOWEST_FREQUENCY, band / BANDS);
+      return frequency < BASS_TOP_HERTZ ? Math.max(1, Math.round(frequency / (this.rate / BASS_FRAME_LENGTH))) : -1;
     });
-    const { bre, bim, bhann } = this;
-    for (let i = 0; i < BASS_N; i++) { const j = (this.at + i) & (BASS_N - 1); bre[i] = live ? 0.5 * (l[j] + r[j]) * bhann[i] : 0; bim[i] = 0; }
-    fft(bre, bim);
-    const bnorm = 4 / (BASS_N * BASS_N);
+    const { bre: bassReal, bim: bassImaginary, bhann: bassHannWindow } = this;
+    for (let sampleIndex = 0; sampleIndex < BASS_FRAME_LENGTH; sampleIndex++) { const ringIndex = (this.at + sampleIndex) & (BASS_FRAME_LENGTH - 1); bassReal[sampleIndex] = live ? 0.5 * (left[ringIndex] + right[ringIndex]) * bassHannWindow[sampleIndex] : 0; bassImaginary[sampleIndex] = 0; }
+    fft(bassReal, bassImaginary);
+    const bassPowerScale = 4 / (BASS_FRAME_LENGTH * BASS_FRAME_LENGTH);
     const bands = new Float32Array(BANDS);
-    const e = this.edges;
-    for (let b = 0; b < BANDS; b++) {
-      if (bb[b] >= 0 && bb[b + 1] >= 0) {
-        let p = 0;
-        for (let k = bb[b]; k <= Math.max(bb[b], bb[b + 1] - 1); k++) p = Math.max(p, bre[k] * bre[k] + bim[k] * bim[k]);
-        bands[b] = clamp01((10 * Math.log10(p * bnorm + 1e-20) - DB_LO) / (DB_HI - DB_LO));
+    const edges = this.edges;
+    for (let band = 0; band < BANDS; band++) {
+      if (bassEdges[band] >= 0 && bassEdges[band + 1] >= 0) {
+        let power = 0;
+        for (let bin = bassEdges[band]; bin <= Math.max(bassEdges[band], bassEdges[band + 1] - 1); bin++) power = Math.max(power, bassReal[bin] * bassReal[bin] + bassImaginary[bin] * bassImaginary[bin]);
+        bands[band] = clamp01((10 * Math.log10(power * bassPowerScale + 1e-20) - DECIBEL_FLOOR) / (DECIBEL_CEILING - DECIBEL_FLOOR));
         continue;
       }
-      let p = 0;
-      for (let k = e[b]; k <= Math.max(e[b], e[b + 1] - 1); k++) p = Math.max(p, re[k] * re[k] + im[k] * im[k]);
-      bands[b] = clamp01((10 * Math.log10(p * norm + 1e-20) - DB_LO) / (DB_HI - DB_LO));
+      let power = 0;
+      for (let bin = edges[band]; bin <= Math.max(edges[band], edges[band + 1] - 1); bin++) power = Math.max(power, real[bin] * real[bin] + imaginary[bin] * imaginary[bin]);
+      bands[band] = clamp01((10 * Math.log10(power * powerScale + 1e-20) - DECIBEL_FLOOR) / (DECIBEL_CEILING - DECIBEL_FLOOR));
     }
-    const centroid = pSum > 0 ? pc / pSum : 0;
-    const flat = pSum > 0 ? Math.exp(logSum / (half - 1)) / (pSum / (half - 1)) : 0;
-    let best = 0, cSum = 0;
-    for (let i = 0; i < 12; i++) { cSum += chroma[i]; if (chroma[i] > chroma[best]) best = i; }
-    const kurt = m2 > 0 ? (m4 / N) / ((m2 / N) ** 2) : 0;
-    const rmsDb = 10 * Math.log10(mean2 + 1e-20);
-    const mo: Moment = {
+    const centroid = powerSum > 0 ? weightedFrequency / powerSum : 0;
+    const flatness = powerSum > 0 ? Math.exp(logSum / (half - 1)) / (powerSum / (half - 1)) : 0;
+    let best = 0, chromaSum = 0;
+    for (let pitchClass = 0; pitchClass < 12; pitchClass++) { chromaSum += chroma[pitchClass]; if (chroma[pitchClass] > chroma[best]) best = pitchClass; }
+    const kurtosis = secondMoment > 0 ? (fourthMoment / FRAME_LENGTH) / ((secondMoment / FRAME_LENGTH) ** 2) : 0;
+    const rmsDecibels = 10 * Math.log10(meanSquare + 1e-20);
+    const newMoment: Moment = {
       t: now,
-      level: live ? clamp01((rmsDb + 60) / 60) : 0,
+      level: live ? clamp01((rmsDecibels + 60) / 60) : 0,
       bright: live && centroid > 0 ? clamp01(Math.log(centroid / 50) / Math.log(12000 / 50)) : 0,
-      noisy: live ? clamp01(flat) : 0,
+      noisy: live ? clamp01(flatness) : 0,
       flux: live ? clamp01((flux / half) * 40) : 0,
-      wide: live && mm + sd > 0 ? clamp01(sd / (mm + sd) * 2) : 0,
-      zcr: live ? clamp01((zc / N) * 2) : 0,
-      peaky: live && kurt > 0 ? clamp01(Math.log10(kurt) / 2) : 0,
+      wide: live && midPower + sidePower > 0 ? clamp01(sidePower / (midPower + sidePower) * 2) : 0,
+      zcr: live ? clamp01((zeroCrossings / FRAME_LENGTH) * 2) : 0,
+      peaky: live && kurtosis > 0 ? clamp01(Math.log10(kurtosis) / 2) : 0,
       pc: best,
-      clarity: live && cSum > 0 ? chroma[best] / cSum : 0,
+      clarity: live && chromaSum > 0 ? chroma[best] / chromaSum : 0,
       bands,
       live,
     };
-    this.moments.push(mo);
+    this.moments.push(newMoment);
     if (this.moments.length > KEEP) this.moments.shift();
     this.made++;
   }
