@@ -31,7 +31,7 @@
  * The bass bands come from a 4096-point FFT (Fast Fourier Transform), two times the others (analysis.ts BASS_FRAME_LENGTH).
  * The face keeps the choices (not HOLD). Used by: index.ts.
  */
-import { live, BANDS, MOMENTS_PER_SECOND, LOWEST_FREQUENCY, HIGHEST_FREQUENCY, LONG, SPHERE_SLOWS as SLOWS, SECOND_MILLISECONDS, slowLabel, theme, screen, screenSize, screenHtml, type Ink, type Moment } from './analysis';
+import { live, BANDS, MOMENTS_PER_SECOND, LOWEST_FREQUENCY, HIGHEST_FREQUENCY, LONG, SPHERE_SLOWS as SLOWS, SECOND_MILLISECONDS, slowLabel, theme, screen, screenSize, screenHtml, NOTE_COLOURS, TONAL_COLOUR_THRESHOLD, tonalPull, type Ink, type Moment } from './analysis';
 import { GlBatch, Tris } from '../../src/views/xtm/lib/gl-batch';
 import { module } from '../../src/modules/wbs-module';
 
@@ -56,8 +56,14 @@ const FADE_AT = 0.8;
 const KEY = 'xtm.viz.sphere';
 /** True when this window is the sphere popped out (POP). Why: the screen then fills the window. */
 const POPPED = new URLSearchParams(location.search).get('viz') === 'sphere';
-/** The number of buckets: side × age × level. The play head's two sides come after them. */
-const BUCKETS = 2 * AGES * LEVELS;
+/** NOTE: the level steps of each note's colour (and of the neutral ink for a moment with no clear note). */
+const NOTE_LEVELS = 3;
+/** NOTE: the colour after the twelve notes, for a moment with no clear note. */
+const NEUTRAL = 12;
+/** The buckets of one side and age: by level, or in NOTE by colour (twelve notes and neutral) × level. */
+const SLOTS = Math.max(LEVELS, (NEUTRAL + 1) * NOTE_LEVELS);
+/** The number of buckets: side × age × slot. The play head's two sides come after them. */
+const BUCKETS = 2 * AGES * SLOTS;
 /**
  * The reference circles of latitude, in hertz, and their names (user, 2026-12-13: "along the latitude we need `refs` grid
  * lines on the globe. 100hz 1k 10k", "5k"; 2026-12-14: "add 500"). Why: a band's height on the sphere reads as a frequency.
@@ -71,6 +77,7 @@ const latitudes = Array.from({ length: BANDS }, (_, band) => { const polarAngle 
 type Stops = [number, number, number, number][];
 /** The HEAT scales, from dark to bright. They are data colours (as the Scanalyzer's Sunset table), not theme colours. INK has no stops: it uses the theme. */
 export const HEATS: { id: string; label: string; title: string; stops?: Stops }[] = [
+  { id: 'note', label: 'NOTE', title: 'Each moment in the colour of the note that wins it (the FACE BALL\u2019s colours); no clear note: the theme\u2019s ink' },
   { id: 'ink', label: 'INK', title: 'The theme’s ink on its meter face, the loudest in its red' },
   { id: 'sun', label: 'SUN', title: 'Sunset (the Scanalyzer’s spectrogram): violet, red, orange, yellow, white, on dark glass',
     stops: [[0, 60, 15, 90], [0.35, 179, 32, 74], [0.6, 240, 96, 42], [0.85, 251, 192, 64], [1, 255, 251, 224]] },
@@ -130,7 +137,7 @@ export class Sphere {
   private show: Show = 'dots';
   /** CLEAR: only the moments after this time (live.moments' t) are drawn. */
   private since = -Infinity;
-  private heat = 'ink';
+  private heat = 'note';
   private exag = 4;
   /** SPEED: how many times slower it turns. */
   private slow = 1;
@@ -205,7 +212,8 @@ export class Sphere {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
       if (SHOWS.includes(saved.show)) this.show = saved.show; else if (saved.lines) this.show = 'lines';
-      if (HEATS.some((heatScale) => heatScale.id === saved.heat)) this.heat = saved.heat;
+      // a face saved before NOTE (user, 2026-12-21: "the sphere inherits the notes that win") starts on NOTE once
+      if (saved.notes && HEATS.some((heatScale) => heatScale.id === saved.heat)) this.heat = saved.heat;
       if (EXAGS.includes(saved.exag)) this.exag = saved.exag;
       if (SLOWS.includes(saved.slow)) this.slow = saved.slow;
       if (Number.isFinite(saved.head)) this.head = saved.head;
@@ -293,7 +301,7 @@ export class Sphere {
 
   /** Saves the choices (not HOLD). Why: the face opens with them. */
   private save(): void {
-    try { localStorage.setItem(KEY, JSON.stringify({ show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head, treble: this.treble })); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify({ notes: true, show: this.show, heat: this.heat, exag: this.exag, slow: this.slow, head: this.head, treble: this.treble })); } catch {}
   }
 
   /** Sets this.ms to the live meridians of one turn (MERIDIANS_PER_TURN × SPEED) since CLEAR, the newest first. Gives how far the newest moved toward the next (in meridians). Why: draw and HOLD use it. */
@@ -362,6 +370,7 @@ export class Sphere {
       ({ g: context, w: width, h: height } = sized);
     }
     const scale = HEATS.find((heatScale) => heatScale.id === this.heat)?.stops;
+    const byNote = this.heat === 'note';
     // Each scale is on the clear screen (the canvas's CSS background, --viz-screen).
     const body = colours.bg;
     // Live: the newest first. Held: the moments held, still turning at the speed of the moments.
@@ -387,6 +396,10 @@ export class Sphere {
       const longitude = this.head - ((meridianIndex + spin) / meridianCount) * 2 * Math.PI;
       const cosineLongitude = Math.cos(longitude), sineLongitude = Math.sin(longitude);
       const ageBin = Math.min(AGES - 1, Math.floor((meridianIndex / span) * AGES));
+      // NOTE: the note that wins this moment colours all of it
+      const winner = byNote && tonalPull(meridian) > TONAL_COLOUR_THRESHOLD ? meridian.pc : NEUTRAL;
+      const slotOf = (side: number, levelStep: number) => (side * AGES + ageBin) * SLOTS
+        + (byNote ? winner * NOTE_LEVELS + Math.floor((levelStep * NOTE_LEVELS) / LEVELS) : levelStep);
       for (let band = 0; band < BANDS; band++) {
         const level = meridian.bands[band];
         const radialDistance = 1 + lift * level * level;
@@ -403,13 +416,13 @@ export class Sphere {
           if (band === 0) continue;
           if (meridianIndex === 0) { bins[BUCKETS + side].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band]); continue; }
           const faceLevel = Math.min(LEVELS - 1, Math.floor(Math.max(level, meridian.bands[band - 1], meridians[meridianIndex - 1].bands[band], meridians[meridianIndex - 1].bands[band - 1]) * LEVELS));
-          bins[(side * AGES + ageBin) * LEVELS + faceLevel].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band], previousHorizontalPositions[band], previousVerticalPositions[band], previousHorizontalPositions[band - 1], previousVerticalPositions[band - 1]);
+          bins[slotOf(side, faceLevel)].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band], previousHorizontalPositions[band], previousVerticalPositions[band], previousHorizontalPositions[band - 1], previousVerticalPositions[band - 1]);
         } else if (this.show === 'lines') {
           if (band === 0) continue;
-          const bucketIndex = meridianIndex === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + Math.max(levelBin, Math.min(LEVELS - 1, Math.floor(meridian.bands[band - 1] * LEVELS)));
+          const bucketIndex = meridianIndex === 0 ? BUCKETS + side : slotOf(side, Math.max(levelBin, Math.min(LEVELS - 1, Math.floor(meridian.bands[band - 1] * LEVELS))));
           bins[bucketIndex].push(horizontalPositions[band - 1], verticalPositions[band - 1], horizontalPositions[band], verticalPositions[band]);
         } else {
-          bins[meridianIndex === 0 ? BUCKETS + side : (side * AGES + ageBin) * LEVELS + levelBin].push(horizontalPositions[band], verticalPositions[band], dot * (1 + 1.5 * level));
+          bins[meridianIndex === 0 ? BUCKETS + side : slotOf(side, levelBin)].push(horizontalPositions[band], verticalPositions[band], dot * (1 + 1.5 * level));
         }
       }
       [horizontalPositions, previousHorizontalPositions] = [previousHorizontalPositions, horizontalPositions]; [verticalPositions, previousVerticalPositions] = [previousVerticalPositions, verticalPositions];
@@ -444,13 +457,16 @@ export class Sphere {
       }
     };
     const paint = (side: number, strength: number) => {
-      for (let ageIndex = 0; ageIndex < AGES; ageIndex++) for (let levelIndex = 0; levelIndex < LEVELS; levelIndex++) {
-        const level = (levelIndex + 0.5) / LEVELS;
+      const slots = byNote ? (NEUTRAL + 1) * NOTE_LEVELS : LEVELS;
+      for (let ageIndex = 0; ageIndex < AGES; ageIndex++) for (let slot = 0; slot < slots; slot++) {
+        const levelIndex = byNote ? slot % NOTE_LEVELS : slot;
+        const level = (levelIndex + 0.5) / (byNote ? NOTE_LEVELS : LEVELS);
+        const noteColour = byNote ? NOTE_COLOURS[Math.floor(slot / NOTE_LEVELS)] : undefined;
         // Slow fade to half over the first 80 % of the history, then fast to nothing.
         const ageFraction = (ageIndex + 0.5) / AGES;
         const age = ageFraction < FADE_AT ? 1 - (0.5 * ageFraction) / FADE_AT : 0.5 * (1 - (ageFraction - FADE_AT) / (1 - FADE_AT));
         alpha = strength * age * (scale ? 0.35 + 0.65 * level : 0.15 + 0.85 * level);
-        put(bins[(side * AGES + ageIndex) * LEVELS + levelIndex], scale ? colour(scale, level) : levelIndex >= LEVELS - 2 ? colours.hot : colours.ink, lineWidth);
+        put(bins[(side * AGES + ageIndex) * SLOTS + slot], noteColour ?? (scale ? colour(scale, level) : !byNote && levelIndex >= LEVELS - 2 ? colours.hot : colours.ink), lineWidth);
       }
       // The play head.
       alpha = strength;

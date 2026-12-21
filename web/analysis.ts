@@ -289,6 +289,29 @@ class Live {
 /** The one analysis for all the visualizers. Why: the FFT runs once for all six modules. */
 export const live = new Live();
 
+/**
+ * Unique colour for each of the twelve chromatic pitch classes (C, C#, D, D#, E, F, F#, G, G#, A, A#, B).
+ * Chosen so all seven natural notes and all five accidentals stand apart both chromatically and round the circle of
+ * fifths on the dodecahedron's neighbouring pentagons. CM-10 and CM-13 use the same, so that they align.
+ */
+export const NOTE_COLOURS: readonly string[] = [
+  '#ff3b30', // C  — vermilion red
+  '#c084fc', // C# — electric violet
+  '#facc15', // D  — canary yellow
+  '#6366f1', // D# — deep indigo
+  '#38bdf8', // E  — sky cyan
+  '#fb923c', // F  — tangerine orange
+  '#2dd4bf', // F# — bright teal
+  '#22c55e', // G  — emerald green
+  '#f472b6', // G# — rose pink
+  '#3b82f6', // A  — cobalt blue
+  '#a3e635', // A# — electric lime
+  '#e879f9', // B  — magenta
+];
+/** Minimum tonal pull (0 … 1) for a cloud point to wear its pitch class's colour rather than neutral noise ink. */
+export const TONAL_COLOUR_THRESHOLD = 0.08;
+/** How hard a moment's loudest note pulls, 0 … 1: how far its share of the twelve stands over an even share. */
+export const tonalPull = (moment: { clarity: number }): number => Math.min(1, Math.max(0, (moment.clarity - 1 / 12) / 0.35));
 /** The names of the 12 pitch classes, from C. Why: CM-10 names its pentagons with them. */
 export const PITCHES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 

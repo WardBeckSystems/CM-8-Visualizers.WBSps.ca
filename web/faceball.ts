@@ -12,7 +12,7 @@
  * (90). V − E + F = 60 − 90 + 32 = 2.
  * Why: one file for each module. Used by: index.ts, the XTM (Ward-Beck XTM console) src/modules/faceball.ts (for SCANALYZERS).
  */
-import { live, RECENT, theme, screen, projectPoint, orbit, PITCHES, screenHtml } from './analysis';
+import { live, RECENT, theme, screen, projectPoint, orbit, PITCHES, screenHtml, NOTE_COLOURS, TONAL_COLOUR_THRESHOLD, tonalPull } from './analysis';
 import { module } from '../../src/modules/wbs-module';
 
 /** A 3D (three-dimensional) vector. */
@@ -65,27 +65,6 @@ const RIM_OF = FACE_OF.map((face) => {
 });
 /** How long a note must hold to light its face fully, and how long the light takes to go, in seconds. */
 const LIGHT_UP_SECONDS = 1.5, FADE_OUT_SECONDS = 2;
-/**
- * Unique colour for each of the twelve chromatic pitch classes (C, C#, D, D#, E, F, F#, G, G#, A, A#, B).
- * Chosen so all seven natural notes and all five accidentals stand apart both chromatically and round the circle of
- * fifths on the dodecahedron's neighbouring pentagons.
- */
-const NOTE_COLOURS: readonly string[] = [
-  '#ff3b30', // C  — vermilion red
-  '#c084fc', // C# — electric violet
-  '#facc15', // D  — canary yellow
-  '#6366f1', // D# — deep indigo
-  '#38bdf8', // E  — sky cyan
-  '#fb923c', // F  — tangerine orange
-  '#2dd4bf', // F# — bright teal
-  '#22c55e', // G  — emerald green
-  '#f472b6', // G# — rose pink
-  '#3b82f6', // A  — cobalt blue
-  '#a3e635', // A# — electric lime
-  '#e879f9', // B  — magenta
-];
-/** Minimum tonal pull (0 … 1) for a cloud point to wear its pitch class's colour rather than neutral noise ink. */
-const TONAL_COLOUR_THRESHOLD = 0.08;
 /**
  * The faces grow with use (user, 2026-12-20: "every 10 counts should enlarge the face size proportionally to the rest
  * of the notes up to a scale factor of 2X being the largest"): each note that starts counts one for its pitch class,
@@ -202,7 +181,7 @@ export class FaceBall {
       const face = FACE_OF[moment.pc];
       // Put it on its face, a little scattered by its position in the cube.
       const seat: Vector3 = normalize([face[0] + free[0] * 0.3, face[1] + free[1] * 0.3, face[2] + free[2] * 0.3]).map((coordinate) => coordinate * 0.95) as Vector3;
-      const pull = Math.min(1, Math.max(0, (moment.clarity - 1 / 12) / 0.35));
+      const pull = tonalPull(moment);
       const point = project([free[0] + (seat[0] - free[0]) * pull, free[1] + (seat[1] - free[1]) * pull, free[2] + (seat[2] - free[2]) * pull]);
       points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount, moment.pc, pull]);
     }
