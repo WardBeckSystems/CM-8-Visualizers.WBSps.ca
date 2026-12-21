@@ -9,9 +9,9 @@
  * parts are in analysis.ts, fft.ts, speed.ts, screen.ts and view3d.ts. Used by: the XTM src/views/data-stream-view.ts.
  *
  *   CM-13 SPHERE       3 units  the spectrogram on a turning sphere; HOLD, DOTS / LINES / FACES, CLEAR, HEAT, EXAG (sphere.ts)
+ *   CM-10 4D FACE BALL 3 units  the cloud in a 32-face ball, pulled to its pitch's face (faceball.ts)
  *   CM-8  2D GRAPHS    2 units  a scatter of two measures, picked on its keys (graphs.ts)
  *   CM-9  3D CLOUD     2 units  three measures in a turning cube, each axis picked on its keys (cloud.ts)
- *   CM-10 4D FACE BALL 3 units  the cloud in a 32-face ball, pulled to its pitch's face (faceball.ts)
  *   CM-11 5D VECTORS   2 units  five measures on parallel axes (multivector.ts)
  *   CM-12 EXAMINER     2 units  the last second round a ring and the raw block's fields (examiner.ts)
  */
@@ -24,7 +24,7 @@ import { Examiner, examinerFace } from './examiner';
 
 /** Gives the HTML (HyperText Markup Language) of the six modules (docs/MODULE-CONTRACT.md), in rack order. Why: mountVisualizers puts them in the page. */
 function markup(): string {
-  return [sphereFace(), graphsFace(), cloudFace(), faceBallFace(), multiVectorFace(), examinerFace()].join('');
+  return [sphereFace(), faceBallFace(), graphsFace(), cloudFace(), multiVectorFace(), examinerFace()].join('');
 }
 
 /**
