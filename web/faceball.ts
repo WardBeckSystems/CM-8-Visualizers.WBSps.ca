@@ -71,6 +71,8 @@ const LIGHT_UP_SECONDS = 1.5, FADE_OUT_SECONDS = 2;
  * each ten counts is one step, and the face with the most steps is twice its size, the others in proportion.
  */
 const COUNTS_PER_STEP = 10, LARGEST_SCALE = 2;
+/** How many counts a note's bucket loses each second: a step (ten counts) empties in forty seconds. */
+const COUNT_LEAK_PER_SECOND = 0.25;
 /**
  * A commonly used note (at least this share of the most used note's steps) shows through the ball from the far side
  * (user, 2026-12-20: "if it is a commonly used note it should show when on the iser side... it's translucent after all").
@@ -124,8 +126,11 @@ export class FaceBall {
     const started = hold > ONSET_HOLD ? heldPitchClass : -1;
     if (started >= 0 && started !== this.lastHeld) this.counts[started]++;
     this.lastHeld = started;
-    // each pitch class's share of the most used one, in whole steps of ten counts (0 … 1)
-    const steps = this.counts.map((count) => Math.floor(count / COUNTS_PER_STEP)), mostSteps = Math.max(...steps);
+    // the counts empty as time goes (user, 2026-12-22: "the counter needs to also empty the bucket as well so the
+    // highlighted note shrinks as the time goes"): each count leaks away, so a face that is not played shrinks
+    for (let pitchClass = 0; pitchClass < 12; pitchClass++) this.counts[pitchClass] = Math.max(0, this.counts[pitchClass]! - elapsedSeconds * COUNT_LEAK_PER_SECOND);
+    // each pitch class's share of the most used one, in steps of ten counts, smooth so that it grows and shrinks (0 … 1)
+    const steps = this.counts.map((count) => count / COUNTS_PER_STEP), mostSteps = Math.max(...steps);
     const usage = steps.map((step) => (mostSteps ? step / mostSteps : 0));
     const sizeOf = (pitchClass: number) => 1 + (LARGEST_SCALE - 1) * usage[pitchClass];
     // the far faces first, so that the near ones cover them
