@@ -1,6 +1,6 @@
 {
   "views": [
     {"view": "data", "minModules": 3, "models": ["CM-13", "CM-8", "CM-9", "CM-10", "CM-11", "CM-12"]},
-    {"view": "data", "tab": 2, "minModules": 3, "models": ["CM-10", "CM-11", "CM-12"]}
+    {"view": "data", "tab": 2, "minModules": 3, "models": ["CM-11", "CM-12"]}
   ]
 }

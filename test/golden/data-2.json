@@ -2,9 +2,24 @@
   "view": "data-2",
   "modules": [
     {
-      "model": "CM-10",
-      "keys": 0,
-      "lit": [],
+      "model": "CM-8",
+      "keys": 15,
+      "lit": [
+        0,
+        4,
+        10
+      ],
+      "dm": []
+    },
+    {
+      "model": "CM-9",
+      "keys": 19,
+      "lit": [
+        0,
+        4,
+        8,
+        14
+      ],
       "dm": []
     },
     {
