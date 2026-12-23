@@ -1,0 +1,29 @@
+{
+  "midi_ci_version": 2,
+  "status": "draft",
+  "profile_messages": {
+    "20": "Profile Inquiry",
+    "21": "Reply to Profile Inquiry",
+    "22": "Set Profile On",
+    "23": "Set Profile Off",
+    "24": "Profile Enabled Report",
+    "25": "Profile Disabled Report"
+  },
+  "models": [
+    "CM-10",
+    "CM-11",
+    "CM-12",
+    "CM-13",
+    "CM-8",
+    "CM-9"
+  ],
+  "names": [
+    "Sphere",
+    "2D Graphs",
+    "3D Cloud",
+    "4D Face Ball",
+    "5D Vectors",
+    "Examiner"
+  ],
+  "devices": []
+}
