@@ -78,6 +78,32 @@ const COUNT_LEAK_PER_SECOND = 0.25;
  * (user, 2026-12-20: "if it is a commonly used note it should show when on the iser side... it's translucent after all").
  */
 const COMMON_SHARE = 0.5;
+/**
+ * The path of a jump from one note to the next lights up along the lines of the ball (user, 2026-12-22: "in the CM-10 I would like the transition
+ * lines to glow, so if a song goes from note to note and transitions big, the path it got there should light up along the soccer ball lines").
+ * The path is the shortest run of edges from the first note's pentagon to the second's; it fades in this many seconds.
+ */
+const PATH_GLOW_SECONDS = 2.5;
+/** The edges at each vertex: the other end and the edge's number. Why: the path search walks them. */
+const NEIGHBOURS: [number, number][][] = SOLID.vertices.map(() => []);
+SOLID.edges.forEach(([first, second], edgeIndex) => { NEIGHBOURS[first].push([second, edgeIndex]); NEIGHBOURS[second].push([first, edgeIndex]); });
+/** Gives the edge numbers of the shortest run from the corners of `from`'s pentagon to a corner of `to`'s, in order. */
+function pathBetween(from: number, to: number): number[] {
+  const goal = new Set(RIM_OF[to]);
+  const reached = new Map<number, { before: number; edge: number }>();
+  const queue: number[] = [];
+  for (const corner of RIM_OF[from]) { reached.set(corner, { before: -1, edge: -1 }); queue.push(corner); }
+  for (let head = 0; head < queue.length; head++) {
+    const vertex = queue[head];
+    if (goal.has(vertex)) {
+      const edges: number[] = [];
+      for (let step = vertex; reached.get(step)!.before >= 0; step = reached.get(step)!.before) edges.unshift(reached.get(step)!.edge);
+      return edges;
+    }
+    for (const [other, edge] of NEIGHBOURS[vertex]) if (!reached.has(other)) { reached.set(other, { before: vertex, edge }); queue.push(other); }
+  }
+  return [];
+}
 /** How hard a note must hold (0 … 1) to count as started. */
 const ONSET_HOLD = 0.2;
 
@@ -95,6 +121,10 @@ export class FaceBall {
   private counts = new Array<number>(12).fill(0);
   /** The pitch class held in the last frame, or −1. Why: a note counts once, when it starts. */
   private lastHeld = -1;
+  /** The last note that started, to draw the jump from it to the next. */
+  private lastNote = -1;
+  /** The jumps still glowing: their edges in order, the two note colours, and how much light is left (1 … 0). */
+  private glows: { edges: number[]; from: number; to: number; life: number }[] = [];
 
   /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
   constructor(private canvas: HTMLCanvasElement) {
@@ -124,7 +154,11 @@ export class FaceBall {
       this.lit[pitchClass] = pitchClass === heldPitchClass && hold > 0 ? Math.min(hold, this.lit[pitchClass] + elapsedSeconds / LIGHT_UP_SECONDS) : Math.max(0, this.lit[pitchClass] - elapsedSeconds / FADE_OUT_SECONDS);
     }
     const started = hold > ONSET_HOLD ? heldPitchClass : -1;
-    if (started >= 0 && started !== this.lastHeld) this.counts[started]++;
+    if (started >= 0 && started !== this.lastHeld) {
+      this.counts[started]++;
+      if (this.lastNote >= 0 && this.lastNote !== started) this.glows.push({ edges: pathBetween(this.lastNote, started), from: this.lastNote, to: started, life: 1 });
+      this.lastNote = started;
+    }
     this.lastHeld = started;
     // the counts empty as time goes (user, 2026-12-22: "the counter needs to also empty the bucket as well so the
     // highlighted note shrinks as the time goes"): each count leaks away, so a face that is not played shrinks
@@ -162,6 +196,25 @@ export class FaceBall {
       }
       context.stroke();
     }
+    // the paths of the jumps glow along the edges, from the first note's colour to the next's (the far side dimmer)
+    this.glows = this.glows.filter((glow) => (glow.life -= elapsedSeconds / PATH_GLOW_SECONDS) > 0).slice(-8);
+    context.lineCap = 'round';
+    for (const glow of this.glows) {
+      const total = Math.max(1, glow.edges.length);
+      glow.edges.forEach((edgeIndex, step) => {
+        const [fromVertex, toVertex] = SOLID.edges[edgeIndex];
+        const near = projected[fromVertex][2] + projected[toVertex][2] > 0;
+        // the glow runs ahead along the path as it fades: the first edges go out first
+        const strength = Math.max(0, Math.min(1, glow.life * 1.6 - (step / total) * 0.6));
+        if (strength <= 0) return;
+        const colour = (step + 0.5) / total < 0.5 ? NOTE_COLOURS[glow.from] : NOTE_COLOURS[glow.to];
+        context.strokeStyle = colour ?? colours.hot; context.shadowColor = colour ?? colours.hot;
+        context.shadowBlur = (near ? 16 : 8) * strength; context.globalAlpha = (near ? 0.95 : 0.5) * strength;
+        context.lineWidth = (near ? 4 : 2.5) * (0.6 + 0.6 * strength);
+        context.beginPath(); context.moveTo(projected[fromVertex][0], projected[fromVertex][1]); context.lineTo(projected[toVertex][0], projected[toVertex][1]); context.stroke();
+      });
+    }
+    context.shadowBlur = 0; context.globalAlpha = 1;
     // Name the near pentagons, each in its own pitch-class colour.
     context.textAlign = 'center'; context.textBaseline = 'middle';
     context.font = `700 ${Math.round(width / 24)}px ui-monospace, monospace`;
