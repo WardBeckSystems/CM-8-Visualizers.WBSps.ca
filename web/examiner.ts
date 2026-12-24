@@ -5,52 +5,59 @@
  *
  * The screen shows the last second round a ring (drawRadialWaveform). Each spoke shows the loudest positive peak of its
  * slice outward and the loudest negative peak inward. The write head is at 3 o'clock, and the ring goes clockwise.
- * Below it, the raw block: its rate and length, peak, RMS (root mean square), crest, DC (direct current) offset, samples at full scale, and the first
- * sample as it is in memory (32-bit float, little-endian bytes).
+ * The raw block's readings are on a side module beside it, CM-121 (user, 2026-12-23: "this should be in a CM12 side module that has
+ * each of these values as a sil screen and a dot matrix"): each a silk-screened name over its own dot-matrix screen: rate and
+ * length, peak, RMS (root mean square), crest, DC (direct current) offset, samples at full scale, and the first sample as it is
+ * in memory (32-bit float, little-endian bytes).
  * Why: one file for each module. Used by: index.ts.
  */
 import { live, theme, screen, screenHtml } from './analysis';
-import { putText } from '../../src/modules/visible-loop';
+import { dotName, setDotName } from '../../src/views/xtm/lib/dot-name';
 import { module } from '../../src/modules/wbs-module';
 
 /** The number of spokes on the ring. Why: one spoke for each degree. */
 const SPOKES = 360;
-/** The rows of the field table: id, label and tooltip. Why: the face and the table use the same list. */
-export const ROWS: { id: string; label: string; title: string }[] = [
-  { id: 'fmt', label: 'FMT', title: 'The block: sample rate, samples in it, the format' },
+/** The characters of one reading's screen, and the time between two draws of the screens in milliseconds. */
+const SCREEN_COLUMNS = 11, SCREEN_MILLISECONDS = 100;
+/** The readings: id, silk-screened name, tooltip and lines of the screen. Why: the face and the draw use the same list. */
+export const ROWS: { id: string; label: string; title: string; lines?: 2 }[] = [
+  { id: 'fmt', label: 'FMT', title: 'The block: sample rate, samples in it, the format', lines: 2 },
   { id: 'peak', label: 'PEAK', title: 'The loudest sample of the block, dBFS' },
   { id: 'rms', label: 'RMS', title: 'The block’s RMS, dBFS' },
   { id: 'crest', label: 'CREST', title: 'Peak over RMS, dB: high for drums, 3 dB for a sine' },
   { id: 'dc', label: 'DC', title: 'The block’s mean: a DC offset' },
   { id: 'clip', label: 'CLIP', title: 'Samples at or over full scale in the block' },
-  { id: 'hex', label: 'HEX', title: 'The first sample as it lies in memory: 32-bit float, little-endian bytes' },
+  { id: 'hex', label: 'HEX', title: 'The first sample as it lies in memory: 32-bit float, little-endian bytes', lines: 2 },
 ];
 /** Gives an amplitude in decibels with one decimal, or '-inf'. Why: PEAK and RMS show decibels full scale. */
 const decibelText = (amplitude: number) => (amplitude > 0 ? (20 * Math.log10(amplitude)).toFixed(1) : '-inf');
 
-/** Gives the face of CM-12 EXAMINER (docs/MODULE-CONTRACT.md): its screen and its field table. Why: index.ts puts it in the rack. */
+/** Gives the faces of CM-12 EXAMINER (docs/MODULE-CONTRACT.md) and of its readings, CM-121. Why: index.ts puts them in the rack. */
 export const examinerFace = (): string =>
   module({ model: 'CM-12', does: 'EXAMINER', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': 'examiner' },
-    body: screenHtml('examiner') + `<div class="wbs-lines viz-fields">${ROWS.map((row) =>
-      `<div class="wbs-line" title="${row.title}"><b>${row.label}</b><span data-viz-row="${row.id}"></span></div>`).join('')}</div>` });
+    body: screenHtml('examiner') })
+  + module({ model: 'CM-121', does: 'READINGS', cls: 'viz-mod', attrs: { 'data-viz-mod': 'examiner-readings' },
+    body: `<div class="viz-readings">${ROWS.map((row) =>
+      `<div class="viz-reading" title="${row.title}"><b>${row.label}</b><div data-viz-row="${row.id}">${dotName('', SCREEN_COLUMNS)}</div></div>`).join('')}</div>` });
 
-/** Draws CM-12 and fills its table. Why: one object for the module. */
+/** Draws CM-12 and fills the screens of CM-121. Why: one object for the two. */
 export class Examiner {
   private cells = new Map<string, HTMLElement>();
   private seen = -1;
+  private drawnAt = 0;
   private bytes = new DataView(new ArrayBuffer(4));
 
-  /** Keeps the table cells and registers the draw. Why: mountVisualizers makes it once. */
-  constructor(moduleElement: HTMLElement, private cv: HTMLCanvasElement) {
-    moduleElement.querySelectorAll<HTMLElement>('[data-viz-row]').forEach((cell) => this.cells.set(cell.dataset.vizRow!, cell));
-    cv.title = 'The last second round a ring: each spoke the loudest peak out and in of its slice; the write head at 3 o’clock, clockwise';
-    live.watch(cv, () => this.draw());
+  /** Keeps the screens and registers the draw. Why: mountVisualizers makes it once. */
+  constructor(readingsElement: HTMLElement, private canvas: HTMLCanvasElement) {
+    readingsElement.querySelectorAll<HTMLElement>('[data-viz-row]').forEach((cell) => this.cells.set(cell.dataset.vizRow!, cell));
+    canvas.title = 'The last second round a ring: each spoke the loudest peak out and in of its slice; the write head at 3 o’clock, clockwise';
+    live.watch(canvas, () => this.draw());
   }
 
-  /** Draws the ring of the last second and the write head, then updates the table. Why: the analysis loop calls it for each frame. */
+  /** Draws the ring of the last second and the write head, then updates the readings. Why: the analysis loop calls it for each frame. */
   private draw(): void {
-    const colours = theme(this.cv);
-    const sized = screen(this.cv, colours);
+    const colours = theme(this.canvas);
+    const sized = screen(this.canvas, colours);
     if (!sized) return;
     const { g: context, w: width, h: height } = sized;
     const centreHorizontal = width / 2, centreVertical = height / 2, radius = Math.min(width, height) * 0.47;
@@ -74,13 +81,14 @@ export class Examiner {
     // The write head.
     context.strokeStyle = colours.hot; context.lineWidth = Math.max(1.5, width / 200);
     context.beginPath(); context.moveTo(centreHorizontal + base - reach, centreVertical); context.lineTo(centreHorizontal + base + reach, centreVertical); context.stroke();
-    this.table();
+    this.readings();
   }
 
-  /** Updates the field table once for each block (it writes a text only when it changes). Why: the values change only with a new block. */
-  private table(): void {
-    if (live.blocks === this.seen) return;
+  /** Updates the screens for a new block, ten times a second at most. Why: a faster screen cannot be read, and each draw costs. */
+  private readings(): void {
+    if (live.blocks === this.seen || performance.now() - this.drawnAt < SCREEN_MILLISECONDS) return;
     this.seen = live.blocks;
+    this.drawnAt = performance.now();
     const block = live.block;
     const quiet = performance.now() - live.pushedAt > 300 || !block.length;
     let peak = 0, sum = 0, sumSquares = 0, clip = 0;
@@ -89,10 +97,10 @@ export class Examiner {
     this.bytes.setFloat32(0, block[0] ?? 0, true);
     const hexadecimal = [0, 1, 2, 3].map((byteIndex) => this.bytes.getUint8(byteIndex).toString(16).padStart(2, '0')).join(' ').toUpperCase();
     const cellTexts: Record<string, string> = quiet ? { fmt: 'NO INPUT', peak: '', rms: '', crest: '', dc: '', clip: '', hex: '' } : {
-      fmt: `${(live.rate / 1000).toFixed(1)}k · ${block.length} · F32`,
+      fmt: `${(live.rate / 1000).toFixed(1)}k ${block.length} F32`,
       peak: decibelText(peak), rms: decibelText(rms), crest: rms > 0 ? (20 * Math.log10(peak / rms)).toFixed(1) : '',
       dc: (sum / block.length).toExponential(1), clip: String(clip), hex: hexadecimal,
     };
-    this.cells.forEach((cell, id) => putText(cell, cellTexts[id] ?? ''));
+    ROWS.forEach((row) => setDotName(this.cells.get(row.id)?.firstElementChild ?? null, cellTexts[row.id] ?? '', SCREEN_COLUMNS, 'red', row.lines ?? 1, 'right'));
   }
 }
