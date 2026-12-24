@@ -506,7 +506,7 @@ export class Sphere {
     // The body of the sphere, between the far side and the near side: a faint wash of the clear screen (no black
     // circle). The far side is dimmer, so the near side is easy to read on top of it.
     if (gl) {
-      gl.fill(triangles.clear().disc(centreHorizontal, centreVertical, radius * 0.99), body, 0.8);
+      gl.fill(triangles.clear().filledCircle(centreHorizontal, centreVertical, radius * 0.99), body, 0.8);
       gl.fill(triangles.clear().ring(centreHorizontal, centreVertical, radius * 0.99, 1), colours.grid, 0.5);
     } else if (context) {
       context.globalAlpha = 0.8;
