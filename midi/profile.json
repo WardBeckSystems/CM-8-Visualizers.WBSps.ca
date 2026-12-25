@@ -13,6 +13,7 @@
     "CM-10",
     "CM-11",
     "CM-12",
+    "CM-121",
     "CM-13",
     "CM-8",
     "CM-9"
@@ -23,7 +24,8 @@
     "3D Cloud",
     "4D Face Ball",
     "5D Vectors",
-    "Examiner"
+    "Examiner",
+    "Examiner Readings"
   ],
   "devices": []
 }
