@@ -1,0 +1,125 @@
+{
+ "format": 1,
+ "units": {
+  "api": {
+   "format": 1,
+   "unit": "api",
+   "status": "skipped",
+   "why": "--no-api",
+   "date": "2026-12-26T13:31:56Z",
+   "fingerprint": "8d535890b45e7838385ff9c1c4684a2c3658a2ec7f4e3e4299ea039feee1b4c7",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "d7e34759024b3bb22d3ee137b815845950235725",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "6a932f871f75"
+  },
+  "checks": {
+   "format": 1,
+   "unit": "checks",
+   "status": "skipped",
+   "why": "none listed",
+   "date": "2026-12-26T13:31:56Z",
+   "fingerprint": "8d535890b45e7838385ff9c1c4684a2c3658a2ec7f4e3e4299ea039feee1b4c7",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "d7e34759024b3bb22d3ee137b815845950235725",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "6a932f871f75"
+  },
+  "golden": {
+   "format": 1,
+   "unit": "golden",
+   "status": "pass",
+   "why": "3 view(s) as stored",
+   "date": "2026-12-26T13:31:56Z",
+   "fingerprint": "8d535890b45e7838385ff9c1c4684a2c3658a2ec7f4e3e4299ea039feee1b4c7",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "d7e34759024b3bb22d3ee137b815845950235725",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "6a932f871f75"
+  },
+  "links": {
+   "format": 1,
+   "unit": "links",
+   "status": "pass",
+   "why": "3 pages, 35 links, external skipped",
+   "date": "2026-12-26T13:31:56Z",
+   "fingerprint": "8d535890b45e7838385ff9c1c4684a2c3658a2ec7f4e3e4299ea039feee1b4c7",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "d7e34759024b3bb22d3ee137b815845950235725",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "6a932f871f75"
+  },
+  "rust": {
+   "format": 1,
+   "unit": "rust",
+   "status": "skipped",
+   "why": "--no-rust",
+   "date": "2026-12-26T13:31:56Z",
+   "fingerprint": "8d535890b45e7838385ff9c1c4684a2c3658a2ec7f4e3e4299ea039feee1b4c7",
+   "shellCommit": "ec40e7198b19f5bf802d6b33c4d6a165d9fa4ced",
+   "moduleCommit": "d7e34759024b3bb22d3ee137b815845950235725",
+   "tools": {
+    "node": "24.11",
+    "chrome": "159",
+    "vite": "8.3.8"
+   },
+   "dependencies": "6a932f871f75"
+  }
+ },
+ "sets": {
+  "6a932f871f75": [
+   "Visualizers.WBSps.ca/.github/workflows/links.yml",
+   "Visualizers.WBSps.ca/LICENSE",
+   "Visualizers.WBSps.ca/NOTICE",
+   "Visualizers.WBSps.ca/README.md",
+   "Visualizers.WBSps.ca/TEST.md",
+   "Visualizers.WBSps.ca/docs/bucket.png",
+   "Visualizers.WBSps.ca/docs/example.ts",
+   "Visualizers.WBSps.ca/docs/front-cm-10.png",
+   "Visualizers.WBSps.ca/docs/front-cm-11.png",
+   "Visualizers.WBSps.ca/docs/front-cm-12.png",
+   "Visualizers.WBSps.ca/docs/front-cm-8.png",
+   "Visualizers.WBSps.ca/docs/front-cm-9.png",
+   "Visualizers.WBSps.ca/docs/front.png",
+   "Visualizers.WBSps.ca/docs/pcb.png",
+   "Visualizers.WBSps.ca/midi/README.md",
+   "Visualizers.WBSps.ca/midi/profile.json",
+   "Visualizers.WBSps.ca/module-interface.json",
+   "Visualizers.WBSps.ca/module.json",
+   "Visualizers.WBSps.ca/test/golden/data-2.json",
+   "Visualizers.WBSps.ca/test/golden/data-3.json",
+   "Visualizers.WBSps.ca/test/golden/data.json",
+   "Visualizers.WBSps.ca/test/module-test.json",
+   "Visualizers.WBSps.ca/test/run.mjs",
+   "Visualizers.WBSps.ca/web/analysis.ts",
+   "Visualizers.WBSps.ca/web/cloud.ts",
+   "Visualizers.WBSps.ca/web/examiner.ts",
+   "Visualizers.WBSps.ca/web/faceball.ts",
+   "Visualizers.WBSps.ca/web/fft.ts",
+   "Visualizers.WBSps.ca/web/graphs.ts",
+   "Visualizers.WBSps.ca/web/index.ts",
+   "Visualizers.WBSps.ca/web/multivector.ts",
+   "Visualizers.WBSps.ca/web/screen.ts",
+   "Visualizers.WBSps.ca/web/speed.ts",
+   "Visualizers.WBSps.ca/web/sphere.ts",
+   "Visualizers.WBSps.ca/web/view3d.ts",
+   "Visualizers.WBSps.ca/web/visualizers.css"
+  ]
+ }
+}
