@@ -65,7 +65,7 @@ export function mountVisualizers(after: Element): HTMLElement[] {
   new Cloud(moduleById('3d'), canvasOf('3d'));
   new FaceBall(canvasOf('4d'));
   new MultiVector(canvasOf('5d'));
-  new Examiner(moduleById('examiner'), canvasOf('examiner'));
+  new Examiner(moduleById('examiner-readings'), canvasOf('examiner'));
   settingsScrews(modules);
   return modules;
 }
