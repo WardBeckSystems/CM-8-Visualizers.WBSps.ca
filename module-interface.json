@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "interfaceVersion": 1,
+  "path": "Visualizers.WBSps.ca",
+  "shell": {
+    "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
+    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+  },
+  "takes": {
+    "shell": [
+      "src/audio/audio-engine",
+      "src/modules/visible-loop",
+      "src/modules/wbs-module",
+      "src/views/xtm/lib/dot-name",
+      "src/views/xtm/lib/gl-batch"
+    ],
+    "otherModules": [],
+    "packages": [],
+    "audioTapWorkspace": [],
+    "gitCrates": [],
+    "outside": []
+  },
+  "selfContained": true,
+  "notYet": []
+}
