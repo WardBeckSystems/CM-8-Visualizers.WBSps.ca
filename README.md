@@ -166,6 +166,7 @@ The keys are put away. The bottom screw of a module shows them, and hides them a
 | CM-9 | DEPTH | NOISY, WIDE, FLUX or TONAL |
 | CM-8, CM-9 | SPEED | how far back the points go: ×4 2.5 s, ×2 5 s, FULL 10 s, 1/2 20 s, 1/4 40 s, 1/360 five minutes |
 | CM-9, CM-10 | Drag | turns the cube or the ball |
+| CM-10 | Floor and ceiling (on CM-6 WATERFALL's dB scale) | moments below the floor are not drawn and light no face; moments above the ceiling are highlighted; this browser remembers the two lines |
 | CM-11, CM-12, CM-121 | (none) | |
 
 ## Ins and outs

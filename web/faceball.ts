@@ -14,7 +14,19 @@
  */
 import { live, RECENT, theme, screen, projectPoint, orbit, PITCHES, screenHtml, NOTE_COLOURS, TONAL_COLOUR_THRESHOLD, tonalPull } from './analysis';
 import { module } from '../../src/modules/wbs-module';
+import { ABOVE_CEILING_COLOUR, isAboveCeiling, isBelowFloor } from '../../src/modules/level-window';
 
+/**
+ * The scale of a moment's bands (analysis.ts): 0 … 1 is −96 … −12 decibels, about 6 decibels under the scale of CM-6
+ * WATERFALL, where a full-scale sine is 0 (dBFS, decibels relative to full scale).
+ */
+const BAND_BOTTOM_DECIBELS = -96, BAND_SPAN_DECIBELS = 84, FULL_SCALE_OFFSET_DECIBELS = 20 * Math.log10(2);
+/**
+ * Gives the level of a moment's loudest band on the scale of CM-6, in dBFS. Why: the floor and the ceiling are set there.
+ * The bands stop at −12, so this stops at about −6: a ceiling above −6 highlights nothing on CM-10.
+ */
+const loudestDecibels = (bands: Float32Array): number =>
+  BAND_BOTTOM_DECIBELS + bands.reduce((loudest, level) => Math.max(loudest, level), 0) * BAND_SPAN_DECIBELS + FULL_SCALE_OFFSET_DECIBELS;
 /** A 3D (three-dimensional) vector. */
 type Vector3 = [number, number, number];
 /** The golden ratio. Why: the vertices of an icosahedron use it. */
@@ -129,7 +141,7 @@ export class FaceBall {
   /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
   constructor(private canvas: HTMLCanvasElement) {
     this.cameraOrbit = orbit(canvas);
-    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. Drag to turn it';
+    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. The floor of CM-6 hides quiet moments, and moments above its ceiling are highlighted. Drag to turn it';
     live.watch(canvas, (now) => this.draw(now));
   }
 
@@ -149,7 +161,9 @@ export class FaceBall {
     // the face lights up with the note"): the face of the newest moment's pitch class grows as long as it is tonal,
     // the others fade.
     const recentMoments = live.moments, newest = recentMoments[recentMoments.length - 1];
-    const heldPitchClass = newest?.live ? newest.pc : -1, hold = newest?.live ? Math.min(1, Math.max(0, (newest.clarity - 1 / 12) / 0.35)) : 0;
+    // A moment below the floor (CM-6's scale) is not there: it lights no face, counts no note and draws no point.
+    const heard = !!newest?.live && !isBelowFloor(loudestDecibels(newest.bands));
+    const heldPitchClass = heard ? newest.pc : -1, hold = heard ? Math.min(1, Math.max(0, (newest.clarity - 1 / 12) / 0.35)) : 0;
     for (let pitchClass = 0; pitchClass < 12; pitchClass++) {
       this.lit[pitchClass] = pitchClass === heldPitchClass && hold > 0 ? Math.min(hold, this.lit[pitchClass] + elapsedSeconds / LIGHT_UP_SECONDS) : Math.max(0, this.lit[pitchClass] - elapsedSeconds / FADE_OUT_SECONDS);
     }
@@ -231,24 +245,26 @@ export class FaceBall {
     });
     context.globalAlpha = 1;
     const moments = live.moments, offset = Math.max(0, moments.length - RECENT), momentCount = moments.length - offset;
-    const points: [number, number, number, number, number, number][] = [];
+    const points: [number, number, number, number, number, number, boolean][] = [];
     for (let momentIndex = 0; momentIndex < momentCount; momentIndex++) {
       const moment = moments[offset + momentIndex];
       if (!moment.live) continue;
+      const loudest = loudestDecibels(moment.bands);
+      if (isBelowFloor(loudest)) continue;
       const free: Vector3 = [(moment.bright * 2 - 1) * 0.5, (moment.level * 2 - 1) * 0.5, (moment.noisy * 2 - 1) * 0.5];
       const face = FACE_OF[moment.pc];
       // Put it on its face, a little scattered by its position in the cube.
       const seat: Vector3 = normalize([face[0] + free[0] * 0.3, face[1] + free[1] * 0.3, face[2] + free[2] * 0.3]).map((coordinate) => coordinate * 0.95) as Vector3;
       const pull = tonalPull(moment);
       const point = project([free[0] + (seat[0] - free[0]) * pull, free[1] + (seat[1] - free[1]) * pull, free[2] + (seat[2] - free[2]) * pull]);
-      points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount, moment.pc, pull]);
+      points.push([point[0], point[1], point[2], (momentCount - 1 - momentIndex) / momentCount, moment.pc, pull, isAboveCeiling(loudest)]);
     }
     points.sort((first, second) => first[2] - second[2]);
     const pointSize = Math.max(1.5, width / 140);
-    for (const [horizontal, vertical, depth, age, pitchClass, pull] of points) {
+    for (const [horizontal, vertical, depth, age, pitchClass, pull, aboveCeiling] of points) {
       const nearness = (1 - age) * (0.55 + 0.45 * (depth + 1) / 2);
       context.globalAlpha = 0.12 + 0.88 * nearness * nearness;
-      context.fillStyle = pull > TONAL_COLOUR_THRESHOLD ? (NOTE_COLOURS[pitchClass] ?? colours.ink) : (age < 0.02 ? colours.hot : colours.ink);
+      context.fillStyle = aboveCeiling ? ABOVE_CEILING_COLOUR : pull > TONAL_COLOUR_THRESHOLD ? (NOTE_COLOURS[pitchClass] ?? colours.ink) : (age < 0.02 ? colours.hot : colours.ink);
       const size = pointSize * (0.6 + 0.8 * (1 - age)) * (age < 0.02 ? 1.25 : 1);
       context.fillRect(horizontal - size / 2, vertical - size / 2, size, size);
     }
