@@ -25,8 +25,11 @@ const BAND_BOTTOM_DECIBELS = -96, BAND_SPAN_DECIBELS = 84, FULL_SCALE_OFFSET_DEC
  * Gives the level of a moment's loudest band on the scale of CM-6, in dBFS. Why: the floor and the ceiling are set there.
  * The bands stop at −12, so this stops at about −6: a ceiling above −6 highlights nothing on CM-10.
  */
-const loudestDecibels = (bands: Float32Array): number =>
-  BAND_BOTTOM_DECIBELS + bands.reduce((loudest, level) => Math.max(loudest, level), 0) * BAND_SPAN_DECIBELS + FULL_SCALE_OFFSET_DECIBELS;
+const loudestDecibels = (bands: Float32Array): number => {
+  const highest = bands.reduce((loudest, level) => Math.max(loudest, level), 0);
+  // Every band at the bottom of its scale (silence too): the level is not known, only that it is under any raised floor.
+  return highest > 0 ? BAND_BOTTOM_DECIBELS + highest * BAND_SPAN_DECIBELS + FULL_SCALE_OFFSET_DECIBELS : -Infinity;
+};
 /** A 3D (three-dimensional) vector. */
 type Vector3 = [number, number, number];
 /** The golden ratio. Why: the vertices of an icosahedron use it. */
