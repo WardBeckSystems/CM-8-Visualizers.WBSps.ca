@@ -26,6 +26,8 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 Exit 0: each part passed or was skipped. A failure shows the reason below the summary table. The screenshot is in the
 scratch folder.
 
+| CM-10 floor and ceiling | `test/check-faceball-levels.mjs` draws CM-10 on a recording canvas: the points the floor removes, the ringed points above the ceiling, and silence |
+
 `npx tsc --noEmit -p .` in the XTM checks the types.
 
 ## Test by hand
@@ -42,6 +44,8 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM.
 5. Make sure that CM-12 shows the radial waveform and CM-121 shows the numbers of the block (rate, PEAK, RMS,
    CREST, DC, CLIP).
 6. Leave the view. The tap, the FFT and the drawing stop.
+7. Play a tone with low noise. On CM-6 WATERFALL, raise the floor until CM-10 draws nothing between the tones. Then
+   lower the ceiling below the tone: each CM-10 point is cyan with a ring. Double click the scale: both lines go back.
 
 Last test by hand: no record.
 

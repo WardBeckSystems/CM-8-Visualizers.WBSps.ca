@@ -144,7 +144,7 @@ export class FaceBall {
   /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
   constructor(private canvas: HTMLCanvasElement) {
     this.cameraOrbit = orbit(canvas);
-    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. The floor of CM-6 hides quiet moments, and moments above its ceiling are highlighted. Drag to turn it';
+    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. The floor of CM-6 hides quiet moments, and a ring marks a moment above its ceiling (CM-10 reads up to −6 dBFS). Drag to turn it';
     live.watch(canvas, (now) => this.draw(now));
   }
 
@@ -270,6 +270,8 @@ export class FaceBall {
       context.fillStyle = aboveCeiling ? ABOVE_CEILING_COLOUR : pull > TONAL_COLOUR_THRESHOLD ? (NOTE_COLOURS[pitchClass] ?? colours.ink) : (age < 0.02 ? colours.hot : colours.ink);
       const size = pointSize * (0.6 + 0.8 * (1 - age)) * (age < 0.02 ? 1.25 : 1);
       context.fillRect(horizontal - size / 2, vertical - size / 2, size, size);
+      // The ring tells a highlighted point from an E point, whose note colour is nearly the highlight's cyan.
+      if (aboveCeiling) { context.strokeStyle = ABOVE_CEILING_COLOUR; context.lineWidth = 1; context.strokeRect(horizontal - size, vertical - size, 2 * size, 2 * size); }
     }
     context.globalAlpha = 1;
   }
