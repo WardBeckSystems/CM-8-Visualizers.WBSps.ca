@@ -2,14 +2,14 @@
 
 Written by a real run of the tests (tools/proofs.mjs, format 1). Do not edit. A result counts only while its fingerprint matches the files; a skipped check is not a pass.
 
-**2 passed, 0 failed, 3 skipped (not tested).**
+**3 passed, 0 failed, 2 skipped (not tested).**
 
 | Check | Result | Date (UTC) | Fingerprint | XTM commit | Note |
 |---|---|---|---|---|---|
-| api | SKIPPED | 2026-12-26T18:30:06Z | cd072b0df41f | e5939b927b | --no-api |
-| checks | SKIPPED | 2026-12-26T18:30:06Z | cd072b0df41f | e5939b927b | none listed |
-| golden | PASS | 2026-12-26T18:30:06Z | cd072b0df41f | e5939b927b | 3 view(s) as stored |
-| links | PASS | 2026-12-26T18:30:06Z | cd072b0df41f | e5939b927b | 4 pages, 35 links, external skipped |
-| rust | SKIPPED | 2026-12-26T18:30:06Z | cd072b0df41f | e5939b927b | --no-rust |
+| api | SKIPPED | 2026-12-27T20:43:12Z | e45589fbd257 | 9c1f19d83f | --no-api |
+| checks | PASS | 2026-12-28T10:00:56Z | e45589fbd257 | 79035fb456 | 1 ran |
+| golden | PASS | 2026-12-28T10:00:56Z | e45589fbd257 | 79035fb456 | 3 view(s) as stored |
+| links | PASS | 2026-12-28T10:00:56Z | e45589fbd257 | 79035fb456 | 4 pages, 35 links, external skipped |
+| rust | SKIPPED | 2026-12-28T02:01:04Z | e45589fbd257 | 9c1f19d83f | no rust/ |
 
 Tool versions of the last run: {"node":"24.11","chrome":"159","vite":"8.3.8"}
