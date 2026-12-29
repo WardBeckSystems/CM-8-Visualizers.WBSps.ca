@@ -3,7 +3,7 @@
 /**
  * Checks what CM-10 4D FACE BALL does with the floor and the ceiling: it draws the face ball on a canvas that records.
  *
- *     node Visualizers.WBSps.ca/test/check-faceball-levels.mjs      (in the XTM (Ward-Beck XTM console), see TEST.md)
+ *     node SUB MODULE - Visualizers.WBSps.ca/test/check-faceball-levels.mjs      (in the XTM (Ward-Beck XTM console), see TEST.md)
  *
  * It bundles web/faceball.ts and the shell's level-window with rolldown (which vite brings). The analysis and the module shell are substitutes,
  * so no audio and no browser are needed. Used by: test/module-test.json.
