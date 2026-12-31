@@ -424,64 +424,7 @@ Hold the model number CM-13 for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#data](https://xtm.wbsps.ca/#data) and [#data-2](https://xtm.wbsps.ca/#data-2).
 
-**CM-13 Sphere**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with sound.
-3. PUSH the bottom screw to show the keys.
-4. PICK DOTS, LINES or FACES.
-5. PUSH HOLD to freeze the picture.
-6. TURN the sphere with the mouse or finger.
-7. WATCH the red line: the sound now.
-
-**CM-8 2D Graphs**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with sound.
-3. PUSH the bottom screw to show the keys.
-4. PICK a measure at ACROSS.
-5. PICK a measure at UP.
-6. PICK how far back at SPEED.
-7. WATCH the red trail: the last second.
-
-**CM-9 3D Cloud**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with sound.
-3. PUSH the bottom screw to show the keys.
-4. PICK a measure at ACROSS, UP and DEPTH.
-5. PICK how far back at SPEED.
-6. TURN the cube with the mouse or finger.
-7. WATCH the red point: the sound now.
-
-**CM-10 4D Face Ball**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with music.
-3. TURN the ball with the mouse or finger.
-4. WATCH the points go to their note.
-
-**CM-11 5D Vectors**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with sound.
-3. WATCH the red line: the sound now.
-4. WATCH the lines close up on steady sound.
-5. WATCH them spread when the sound changes.
-
-**CM-12 Examiner**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with sound.
-3. WATCH the ring: the last second of sound.
-4. WATCH the readings on CM-121 beside it.
-
-**CM-121 Examiner Readings**
-
-1. HOLD input key 1 to open the list.
-2. PICK a source with sound.
-3. WATCH PEAK, RMS and CREST.
-4. WATCH CLIP: 0 means no full-scale samples.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 ## Controls
