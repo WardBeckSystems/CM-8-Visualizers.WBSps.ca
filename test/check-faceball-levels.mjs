@@ -57,11 +57,9 @@ const context = new Proxy({
 }, { get: (target, name) => (name in target ? target[name] : () => {}) });
 /** The event listeners of the last face ball, by event name. */
 const listeners = {};
-/** Draws one moment whose loudest band is at `level` (0 … 1 is −96 … −12 decibels). */
-const draw = (level) => {
-  const bands = new Float32Array(96);
-  bands[40] = level;
-  live.moments.splice(0, live.moments.length, { live: true, bands, pc: 4, clarity: 1, bright: 0.5, level: 0.5, noisy: 0 });
+/** Draws one moment whose loudest band is at `loudest`, in dBFS (decibels relative to full scale) on the scale of CM-6 WATERFALL; −Infinity is silence. */
+const draw = (loudest) => {
+  live.moments.splice(0, live.moments.length, { live: true, bands: new Float32Array(96), loudest, pitchClass: 4, clarity: 1, bright: 0.5, level: 0.5, noisy: 0 });
   // A new face ball each time, and two frames: a face lights as time goes.
   new FaceBall({ context, addEventListener: (name, listener) => { listeners[name] = listener; } });
   live.draw(1000);
@@ -69,23 +67,26 @@ const draw = (level) => {
   live.draw(1100);
   return { faces, points: points.length, highlighted: points.filter((colour) => colour === ABOVE_CEILING_COLOUR).length, rings };
 };
-/** The band level of a level on the scale of CM-6 WATERFALL, in dBFS (decibels relative to full scale). */
-const at = (decibels) => (decibels - 20 * Math.log10(2) + 96) / 84;
 const shown = { faces: 1, points: 1, highlighted: 0, rings: 0 }, hidden = { faces: 0, points: 0, highlighted: 0, rings: 0 }, marked = { faces: 1, points: 1, highlighted: 1, rings: 1 };
 
-assert.deepEqual(draw(0), shown, 'with the floor off, silence is drawn as before');
-for (const floor of [-95, -90]) { setLevelLine('floor', floor); assert.deepEqual(draw(0), hidden, `silence under a floor of ${floor}`); }
+assert.deepEqual(draw(-Infinity), shown, 'with the floor off, silence is drawn as before');
+for (const floor of [-95, -90]) { setLevelLine('floor', floor); assert.deepEqual(draw(-Infinity), hidden, `silence under a floor of ${floor}`); }
 setLevelLine('floor', -45);
-assert.deepEqual(draw(at(-46)), hidden, 'below the floor');
-assert.deepEqual(draw(at(-44)), shown, 'above the floor');
+assert.deepEqual(draw(-46), hidden, 'below the floor');
+assert.deepEqual(draw(-44), shown, 'above the floor');
 setLevelLine('ceiling', -20);
-assert.deepEqual(draw(at(-21)), shown, 'below the ceiling');
-assert.deepEqual(draw(at(-19)), marked, 'above the ceiling');
+assert.deepEqual(draw(-21), shown, 'below the ceiling');
+assert.deepEqual(draw(-19), marked, 'above the ceiling');
+// The top of the bands' scale is about −6 dBFS: a ceiling above it marks the louder moments too.
+setLevelLine('ceiling', -3);
+assert.deepEqual(draw(-4), shown, 'below a ceiling of −3');
+assert.deepEqual(draw(-2), marked, 'above a ceiling of −3');
+setLevelLine('ceiling', -20);
 const sign = () => words.filter((text) => String(text).includes('dBFS'));
-draw(at(-21));
+draw(-21);
 assert.deepEqual(sign(), ['FLOOR -45 · CEILING -20 dBFS'], 'moved lines are named on the screen');
 listeners.dblclick();
-assert.deepEqual(draw(1), shown, 'a double click puts the lines back');
+assert.deepEqual(draw(0), shown, 'a double click puts the lines back');
 assert.deepEqual(sign(), [], 'no sign at the start values');
 resetLevelWindow();
 console.log('CM-10 floor and ceiling: pass');

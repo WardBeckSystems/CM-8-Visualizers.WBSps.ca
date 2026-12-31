@@ -9,9 +9,10 @@
  */
 import { live, theme, screen, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
 import { module } from '../../src/modules/wbs-module';
+import { fieldOfSavedName, savedNameOfField } from './band-level';
 
 /** The fields of the ACROSS keys. Why: CM-9 uses the same list. */
-export const ACROSS_FIELDS: Field[] = ['bright', 'noisy', 'wide', 'zcr'];
+export const ACROSS_FIELDS: Field[] = ['bright', 'noisy', 'wide', 'zeroCrossingRate'];
 /** The fields of the UP keys. Why: CM-9 uses the same list. */
 export const UP_FIELDS: Field[] = ['level', 'flux', 'peaky', 'clarity'];
 /** The localStorage key of the picks. Why: the face opens with the last picks. */
@@ -29,38 +30,38 @@ export const graphsFace = (): string =>
 
 /** Draws CM-8 and handles its keys. Why: one object for the module. */
 export class Graphs {
-  private x: Field = 'bright';
-  private y: Field = 'level';
+  private across: Field = 'bright';
+  private up: Field = 'level';
   private slow = 1;
 
   /** Reads the saved picks, connects the keys and registers the draw. Why: mountVisualizers makes it once. */
-  constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
-    try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); if (ACROSS_FIELDS.includes(saved.x)) this.x = saved.x; if (UP_FIELDS.includes(saved.y)) this.y = saved.y; if (SLOWS.includes(saved.slow)) this.slow = saved.slow; } catch {}
-    mod.addEventListener('click', (clickEvent) => {
+  constructor(private moduleElement: HTMLElement, private canvas: HTMLCanvasElement) {
+    try { const saved = JSON.parse(localStorage.getItem(KEY) || '{}'); const savedAcross = fieldOfSavedName(saved.x), savedUp = fieldOfSavedName(saved.y); if (ACROSS_FIELDS.includes(savedAcross)) this.across = savedAcross; if (UP_FIELDS.includes(savedUp)) this.up = savedUp; if (SLOWS.includes(saved.slow)) this.slow = saved.slow; } catch {}
+    moduleElement.addEventListener('click', (clickEvent) => {
       const keyElement = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-viz-x], [data-viz-y], [data-viz-slow]');
       if (!keyElement) return;
-      if (keyElement.dataset.vizX) this.x = keyElement.dataset.vizX as Field; else if (keyElement.dataset.vizY) this.y = keyElement.dataset.vizY as Field; else this.slow = Number(keyElement.dataset.vizSlow);
-      try { localStorage.setItem(KEY, JSON.stringify({ x: this.x, y: this.y, slow: this.slow })); } catch {}
+      if (keyElement.dataset.vizX) this.across = keyElement.dataset.vizX as Field; else if (keyElement.dataset.vizY) this.up = keyElement.dataset.vizY as Field; else this.slow = Number(keyElement.dataset.vizSlow);
+      try { localStorage.setItem(KEY, JSON.stringify({ x: savedNameOfField(this.across), y: savedNameOfField(this.up), slow: this.slow })); } catch {}
       this.keys();
     });
     this.keys();
-    live.watch(cv, () => this.draw());
+    live.watch(canvas, () => this.draw());
   }
 
   /** Lights the picked keys and writes the canvas tooltip. Why: after each pick. */
   private keys(): void {
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-x], [data-viz-y], [data-viz-slow]').forEach((keyElement) => {
-      const on = keyElement.dataset.vizX ? keyElement.dataset.vizX === this.x : keyElement.dataset.vizY ? keyElement.dataset.vizY === this.y : Number(keyElement.dataset.vizSlow) === this.slow;
+    this.moduleElement.querySelectorAll<HTMLElement>('[data-viz-x], [data-viz-y], [data-viz-slow]').forEach((keyElement) => {
+      const on = keyElement.dataset.vizX ? keyElement.dataset.vizX === this.across : keyElement.dataset.vizY ? keyElement.dataset.vizY === this.up : Number(keyElement.dataset.vizSlow) === this.slow;
       keyElement.classList.toggle('active', on);
       keyElement.setAttribute('aria-pressed', String(on));
     });
-    this.cv.title = `Each point a moment of the last ${spanWords(this.slow)}: across, ${FIELDS[this.x].title}; up, ${FIELDS[this.y].title}`;
+    this.canvas.title = `Each point a moment of the last ${spanWords(this.slow)}: across, ${FIELDS[this.across].title}; up, ${FIELDS[this.up].title}`;
   }
 
   /** Draws the grid, the points and the trail. Why: the analysis loop calls it for each frame. */
   private draw(): void {
-    const colours = theme(this.cv);
-    const sized = screen(this.cv, colours);
+    const colours = theme(this.canvas);
+    const sized = screen(this.canvas, colours);
     if (!sized) return;
     const { g: context, w: width, h: height } = sized;
     const pad = width * 0.08;
@@ -72,8 +73,8 @@ export class Graphs {
     context.stroke();
     context.fillStyle = colours.grid;
     context.font = `700 ${Math.round(pad * 0.55)}px ui-monospace, monospace`;
-    context.textAlign = 'right'; context.fillText(FIELDS[this.x].label, horizontal(1), height - pad * 0.25);
-    context.save(); context.translate(pad * 0.7, vertical(1)); context.rotate(-Math.PI / 2); context.textAlign = 'right'; context.fillText(FIELDS[this.y].label, 0, 0); context.restore();
+    context.textAlign = 'right'; context.fillText(FIELDS[this.across].label, horizontal(1), height - pad * 0.25);
+    context.save(); context.translate(pad * 0.7, vertical(1)); context.rotate(-Math.PI / 2); context.textAlign = 'right'; context.fillText(FIELDS[this.up].label, 0, 0); context.restore();
     const moments = span(this.slow), offset = 0, momentCount = moments.length;
     const pointSize = Math.max(1.5, width / 160);
     for (let momentIndex = 0; momentIndex < momentCount; momentIndex++) {
@@ -82,12 +83,12 @@ export class Graphs {
       const age = (momentCount - 1 - momentIndex) / momentCount;
       context.globalAlpha = 0.15 + 0.85 * (1 - age) ** 2;
       context.fillStyle = age < 0.02 ? colours.hot : colours.ink;
-      context.fillRect(horizontal(moment[this.x]) - pointSize / 2, vertical(moment[this.y]) - pointSize / 2, pointSize, pointSize);
+      context.fillRect(horizontal(moment[this.across]) - pointSize / 2, vertical(moment[this.up]) - pointSize / 2, pointSize, pointSize);
     }
     // The last 24 points as a trail (one second, or 24 seconds at 1/360).
     context.globalAlpha = 0.8; context.strokeStyle = colours.hot; context.lineWidth = Math.max(1, pointSize / 2);
     context.beginPath();
-    for (let momentIndex = Math.max(0, momentCount - 24); momentIndex < momentCount; momentIndex++) { const moment = moments[offset + momentIndex]; momentIndex === Math.max(0, momentCount - 24) ? context.moveTo(horizontal(moment[this.x]), vertical(moment[this.y])) : context.lineTo(horizontal(moment[this.x]), vertical(moment[this.y])); }
+    for (let momentIndex = Math.max(0, momentCount - 24); momentIndex < momentCount; momentIndex++) { const moment = moments[offset + momentIndex]; momentIndex === Math.max(0, momentCount - 24) ? context.moveTo(horizontal(moment[this.across]), vertical(moment[this.up])) : context.lineTo(horizontal(moment[this.across]), vertical(moment[this.up])); }
     context.stroke();
     context.globalAlpha = 1;
   }

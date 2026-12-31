@@ -147,7 +147,7 @@ export class Sphere {
   private dragging = false;
   private drawnAt = 0;
   /** The meridians drawn live, the newest first (kept, not made again in each frame). */
-  private ms: Moment[] = [];
+  private liveMeridians: Moment[] = [];
   /** The moments held, the newest first, and how far the sphere turned since. */
   private held: Moment[] = [];
   private turn = 0;
@@ -157,18 +157,18 @@ export class Sphere {
   private yaw = 0;
   private pitch = TILT;
   /** The points of the play head on the screen in the last frame (canvas pixels), for the drag of the play head. */
-  private headPts = new Float32Array(2 * BANDS);
-  private headN = 0;
+  private headPoints = new Float32Array(2 * BANDS);
+  private headCount = 0;
   /**
    * The coordinates of each bucket, kept from frame to frame: dots x, y, size; lines x0, y0, x1, y1; faces 4 points.
    * A Path2D for each bucket in each frame made 100 MB of native memory churn.
    */
   private bins: number[][] = Array.from({ length: BUCKETS + 2 }, () => []);
-  private xs = new Float32Array(BANDS);
-  private ys = new Float32Array(BANDS);
+  private horizontalPositions = new Float32Array(BANDS);
+  private verticalPositions = new Float32Array(BANDS);
   /** The meridian before (FACES joins it to this one). */
-  private pxs = new Float32Array(BANDS);
-  private pys = new Float32Array(BANDS);
+  private previousHorizontalPositions = new Float32Array(BANDS);
+  private previousVerticalPositions = new Float32Array(BANDS);
   /**
    * The WebGL2 renderer of the screen: null when the 2D canvas draws (no WebGL2, or ?gl=0); undefined before the first draw.
    * Why: the user asked to move drawing to the GPU (Graphics Processing Unit) (user, 2026-12-13: "I would like to offload some of the website
@@ -176,7 +176,7 @@ export class Sphere {
    */
   private gl: GlBatch | null | undefined;
   /** The triangles of one batch (kept from frame to frame). */
-  private tris = new Triangles();
+  private triangles = new Triangles();
   /**
    * A 2D canvas of its own, stacked under the WebGL one, made at the first loss of the WebGL context.
    * Why: a canvas with a WebGL context cannot also give a 2D one, and a lost context draws nothing until the GPU
@@ -190,7 +190,7 @@ export class Sphere {
    * visibility watch; only its picture (and its own CSS (Cascading Style Sheets) face, which the 2D canvas also has) is hidden.
    */
   private lostChange(lost: boolean): void {
-    const canvas = this.cv;
+    const canvas = this.canvas;
     if (lost && !this.back) {
       const backCanvas = document.createElement('canvas');
       backCanvas.setAttribute('aria-hidden', 'true');
@@ -208,7 +208,7 @@ export class Sphere {
   }
 
   /** Reads the saved choices, connects the keys, the pop-out and the drags, and registers the draw. Why: mountVisualizers makes it once. */
-  constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
+  constructor(private moduleElement: HTMLElement, private canvas: HTMLCanvasElement) {
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
       if (SHOWS.includes(saved.show)) this.show = saved.show; else if (saved.lines) this.show = 'lines';
@@ -219,21 +219,21 @@ export class Sphere {
       if (Number.isFinite(saved.head)) this.head = saved.head;
       if (saved.treble === 'n' || saved.treble === 's') this.treble = saved.treble;
     } catch {}
-    mod.addEventListener('click', (clickEvent) => {
+    moduleElement.addEventListener('click', (clickEvent) => {
       const keyElement = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-viz-sphere]');
       if (!keyElement) return;
       const [what, value] = keyElement.dataset.vizSphere!.split(':');
       if (what === 'hold') {
         this.hold = !this.hold;
-        if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); }
+        if (this.hold) { this.turn = this.pick(); this.held = this.liveMeridians.slice(); }
       } else if (what === 'clear') {
         // A blank sphere, filled again from now (the other visualizers keep their history).
         const moments = live.moments;
-        this.since = moments.length ? moments[moments.length - 1].t : -Infinity;
+        this.since = moments.length ? moments[moments.length - 1].time : -Infinity;
         this.held = [];
       } else if (what === 'pop') {
         // The console in a new window, at the tab of this sphere. Its screen fills that window.
-        const page = +(this.mod.closest<HTMLElement>('[data-rack-page]')?.dataset.rackPage ?? 0);
+        const page = +(this.moduleElement.closest<HTMLElement>('[data-rack-page]')?.dataset.rackPage ?? 0);
         const [view, skin] = location.hash.slice(1).split('/');
         const url = `${location.pathname}?popout&viz=sphere#${(view || 'data').replace(/-\d+$/, '')}${page ? `-${page + 1}` : ''}${skin ? `/${skin}` : ''}`;
         window.open(url, 'xtm-viz-sphere', `popup,width=${Math.min(window.screen.availWidth, 1100)},height=${Math.min(window.screen.availHeight, 1000)}`)?.focus();
@@ -241,7 +241,7 @@ export class Sphere {
       else if (what === 'show') this.show = value as Show;
       else if (what === 'heat') this.heat = value;
       else if (what === 'exag') this.exag = Number(value);
-      else if (what === 'slow') { this.slow = Number(value); if (this.hold) { this.turn = this.pick(); this.held = this.ms.slice(); } }
+      else if (what === 'slow') { this.slow = Number(value); if (this.hold) { this.turn = this.pick(); this.held = this.liveMeridians.slice(); } }
       this.save();
       this.keys();
     });
@@ -249,18 +249,18 @@ export class Sphere {
     // The popped-out window: the screen fills the window, and Escape closes it.
     if (POPPED) {
       document.documentElement.classList.add('xtm-viz-pop');
-      (cv.closest<HTMLElement>('.viz-screen') ?? cv).classList.add('viz-popped');
+      (canvas.closest<HTMLElement>('.viz-screen') ?? canvas).classList.add('viz-popped');
       document.title = 'CM-13 SPHERE · XTM';
       document.addEventListener('keydown', (keyEvent) => { if (keyEvent.key === 'Escape') window.close(); });
     }
-    cv.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest, red) 45° right of the front. Drag to turn it, drag the play head to move it, double click to put them back; the louder the band, the further it stands out';
-    live.watch(cv, (now) => this.draw(now));
+    canvas.title = 'The spectrum over time on a turning sphere: each moment a meridian, low notes at the top; the play head (the newest, red) 45° right of the front. Drag to turn it, drag the play head to move it, double click to put them back; the louder the band, the further it stands out';
+    live.watch(canvas, (now) => this.draw(now));
     this.drag();
   }
 
   /** Connects the drags: on the sphere it turns the view; near the play head (a few pixels) it moves the play head. A double click puts both back. Why: the user looks at all sides. */
   private drag(): void {
-    const canvas = this.cv;
+    const canvas = this.canvas;
     canvas.style.cursor = 'grab';
     canvas.style.touchAction = 'none';
     let mode: '' | 'turn' | 'head' = '', lastHorizontal = 0, lastVertical = 0;
@@ -268,7 +268,7 @@ export class Sphere {
       const pixelScale = canvas.width / (canvas.clientWidth || 1); // Canvas pixels for each CSS pixel (read on a press, not in a frame).
       const pressHorizontal = pointerEvent.offsetX * pixelScale, pressVertical = pointerEvent.offsetY * pixelScale, near = 10 * pixelScale;
       mode = 'turn';
-      for (let pointIndex = 0; pointIndex < this.headN; pointIndex += 2) if (Math.hypot(this.headPts[pointIndex] - pressHorizontal, this.headPts[pointIndex + 1] - pressVertical) < near) { mode = 'head'; break; }
+      for (let pointIndex = 0; pointIndex < this.headCount; pointIndex += 2) if (Math.hypot(this.headPoints[pointIndex] - pressHorizontal, this.headPoints[pointIndex + 1] - pressVertical) < near) { mode = 'head'; break; }
       lastHorizontal = pointerEvent.clientX; lastVertical = pointerEvent.clientY;
       this.dragging = true;
       canvas.setPointerCapture(pointerEvent.pointerId);
@@ -279,7 +279,7 @@ export class Sphere {
         // On the play head: a cursor that shows it can move.
         const pixelScale = canvas.width / (canvas.clientWidth || 1), pointerHorizontal = pointerEvent.offsetX * pixelScale, pointerVertical = pointerEvent.offsetY * pixelScale;
         let on = false;
-        for (let pointIndex = 0; pointIndex < this.headN; pointIndex += 2) if (Math.hypot(this.headPts[pointIndex] - pointerHorizontal, this.headPts[pointIndex + 1] - pointerVertical) < 10 * pixelScale) { on = true; break; }
+        for (let pointIndex = 0; pointIndex < this.headCount; pointIndex += 2) if (Math.hypot(this.headPoints[pointIndex] - pointerHorizontal, this.headPoints[pointIndex + 1] - pointerVertical) < 10 * pixelScale) { on = true; break; }
         canvas.style.cursor = on ? 'ew-resize' : 'grab';
         return;
       }
@@ -306,25 +306,25 @@ export class Sphere {
 
   /** Sets this.ms to the live meridians of one turn (MERIDIANS_PER_TURN × SPEED) since CLEAR, the newest first. Gives how far the newest moved toward the next (in meridians). Why: draw and HOLD use it. */
   private pick(): number {
-    const all = live.moments, meridians = this.ms, meridianCount = this.cols();
+    const all = live.moments, meridians = this.liveMeridians, meridianCount = this.columns();
     meridians.length = 0;
     if (this.slow === LONG) {
       // The second that fills is the play head. The seconds before it follow.
       const filling = live.filling, seconds = live.seconds;
-      if (filling && filling.t > this.since) meridians.push(filling);
-      for (let secondIndex = seconds.length - 1; secondIndex >= 0 && meridians.length < meridianCount && seconds[secondIndex].t > this.since; secondIndex--) meridians.push(seconds[secondIndex]);
-      return filling ? Math.min(1, (performance.now() - filling.t) / SECOND_MILLISECONDS) : 0;
+      if (filling && filling.time > this.since) meridians.push(filling);
+      for (let secondIndex = seconds.length - 1; secondIndex >= 0 && meridians.length < meridianCount && seconds[secondIndex].time > this.since; secondIndex--) meridians.push(seconds[secondIndex]);
+      return filling ? Math.min(1, (performance.now() - filling.time) / SECOND_MILLISECONDS) : 0;
     }
-    for (let momentIndex = all.length - 1; momentIndex >= 0 && meridians.length < meridianCount && all[momentIndex].t > this.since; momentIndex--) meridians.push(all[momentIndex]);
+    for (let momentIndex = all.length - 1; momentIndex >= 0 && meridians.length < meridianCount && all[momentIndex].time > this.since; momentIndex--) meridians.push(all[momentIndex]);
     return live.due;
   }
 
   /** Gives the meridians in one turn. Why: the speed sets it. */
-  private cols(): number { return this.slow === LONG ? LONG : Math.round(MERIDIANS_PER_TURN * this.slow); }
+  private columns(): number { return this.slow === LONG ? LONG : Math.round(MERIDIANS_PER_TURN * this.slow); }
 
   /** Lights the keys of the current choices. Why: after each key press. */
   private keys(): void {
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((keyElement) => {
+    this.moduleElement.querySelectorAll<HTMLElement>('[data-viz-sphere]').forEach((keyElement) => {
       const [what, value] = keyElement.dataset.vizSphere!.split(':');
       const on = what === 'hold' ? this.hold : what === 'clear' ? false : what === 'pop' ? false
         : what === 'treble' ? this.treble === value : what === 'show' ? this.show === value
@@ -341,22 +341,22 @@ export class Sphere {
     this.drawnAt = now;
     const elapsedSeconds = this.last ? Math.min(0.1, (now - this.last) / 1000) : 0;
     this.last = now;
-    const colours = theme(this.cv);
+    const colours = theme(this.canvas);
     // The first draw decides the kind of context for the life of the canvas: WebGL2 if it can, else 2D.
     if (this.gl === undefined) {
-      this.gl = GlBatch.on(this.cv);
+      this.gl = GlBatch.on(this.canvas);
       if (this.gl) this.gl.onLost = (lost) => this.lostChange(lost);
     }
     // While the WebGL context is lost, the existing 2D path draws on the canvas under it (lostChange).
     const gl = this.gl && !this.gl.lost ? this.gl : null;
     let context: CanvasRenderingContext2D | null = null, width: number, height: number;
     if (gl) {
-      const size = screenSize(this.cv);
+      const size = screenSize(this.canvas);
       if (!size || !gl.begin(size[0], size[1])) return;
       [width, height] = size;
     } else if (this.gl && this.back) {
       // The size of the WebGL canvas's box (the 2D one is laid over it in the same box).
-      const size = screenSize(this.cv);
+      const size = screenSize(this.canvas);
       context = size && this.back.getContext('2d');
       if (!size || !context) return;
       [width, height] = size;
@@ -365,7 +365,7 @@ export class Sphere {
       context.globalAlpha = 1;
       context.clearRect(0, 0, width, height);
     } else {
-      const sized = screen(this.cv, colours);
+      const sized = screen(this.canvas, colours);
       if (!sized) return;
       ({ g: context, w: width, h: height } = sized);
     }
@@ -376,19 +376,19 @@ export class Sphere {
     // Live: the newest first. Held: the moments held, still turning at the speed of the moments.
     let meridians: Moment[], spin: number;
     if (this.hold) { this.turn += elapsedSeconds * (this.slow === LONG ? 1000 / SECOND_MILLISECONDS : MOMENTS_PER_SECOND); meridians = this.held; spin = this.turn; }
-    else { spin = this.pick(); meridians = this.ms; }
+    else { spin = this.pick(); meridians = this.liveMeridians; }
 
     const lift = EXAG_STEP * this.exag;
     const radius = 1.1 * Math.min(width, height) / (2 * (1 + lift * 0.85)); // 10 % larger (user, 2026-12-05).
     const centreHorizontal = width / 2, centreVertical = height / 2 + radius * 0.06;
     const cosinePitch = Math.cos(this.pitch), sinePitch = Math.sin(this.pitch), cosineYaw = Math.cos(this.yaw), sineYaw = Math.sin(this.yaw);
-    this.headN = 0;
+    this.headCount = 0;
     // The coordinates by side (back, front) × age × level. Each bucket is filled or stroked as one path.
     const bins = this.bins;
     for (const bucket of bins) bucket.length = 0;
     const dot = Math.max(1, radius / 110);
-    let { xs: horizontalPositions, ys: verticalPositions, pxs: previousHorizontalPositions, pys: previousVerticalPositions } = this;
-    const meridianCount = this.cols();
+    let { horizontalPositions: horizontalPositions, verticalPositions: verticalPositions, previousHorizontalPositions: previousHorizontalPositions, previousVerticalPositions: previousVerticalPositions } = this;
+    const meridianCount = this.columns();
     const span = Math.max(1, Math.floor(meridianCount * SPAN));
     const meridiansDrawn = Math.min(span, meridians.length);
     for (let meridianIndex = 0; meridianIndex < meridiansDrawn; meridianIndex++) {
@@ -397,7 +397,7 @@ export class Sphere {
       const cosineLongitude = Math.cos(longitude), sineLongitude = Math.sin(longitude);
       const ageBin = Math.min(AGES - 1, Math.floor((meridianIndex / span) * AGES));
       // NOTE: the note that wins this moment colours all of it
-      const winner = byNote && tonalPull(meridian) > TONAL_COLOUR_THRESHOLD ? meridian.pc : NEUTRAL;
+      const winner = byNote && tonalPull(meridian) > TONAL_COLOUR_THRESHOLD ? meridian.pitchClass : NEUTRAL;
       const slotOf = (side: number, levelStep: number) => (side * AGES + ageBin) * SLOTS
         + (byNote ? winner * NOTE_LEVELS + Math.floor((levelStep * NOTE_LEVELS) / LEVELS) : levelStep);
       for (let band = 0; band < BANDS; band++) {
@@ -409,7 +409,7 @@ export class Sphere {
         const horizontal = unturnedHorizontal * cosineYaw + unturnedDepth * sineYaw, depth = -unturnedHorizontal * sineYaw + unturnedDepth * cosineYaw;
         horizontalPositions[band] = centreHorizontal + horizontal * radius; verticalPositions[band] = centreVertical - (vertical * cosinePitch - depth * sinePitch) * radius;
         const side = vertical * sinePitch + depth * cosinePitch >= 0 ? 1 : 0;
-        if (meridianIndex === 0) { this.headPts[this.headN++] = horizontalPositions[band]; this.headPts[this.headN++] = verticalPositions[band]; }
+        if (meridianIndex === 0) { this.headPoints[this.headCount++] = horizontalPositions[band]; this.headPoints[this.headCount++] = verticalPositions[band]; }
         const levelBin = Math.min(LEVELS - 1, Math.floor(level * LEVELS));
         if (this.show === 'faces') {
           // The play head is a line. Each other meridian is a strip of faces to the meridian before it (newer).
@@ -430,7 +430,7 @@ export class Sphere {
     const lineWidth = Math.max(1, radius / 220);
     // The alpha of the next bucket (the 2D context's globalAlpha, kept here for the WebGL batches too).
     let alpha = 1;
-    const triangles = this.tris;
+    const triangles = this.triangles;
     // Draw one bucket: as one WebGL batch (each pixel one time, as one 2D path), or as the context's own path (no Path2D).
     const put = (coordinates: number[], fillColour: string, width: number, head = false) => {
       if (!coordinates.length) return;
@@ -517,22 +517,22 @@ export class Sphere {
     grid(gridSegments[1], 0.9);
     paint(1, 1);
     if (context) context.globalAlpha = 1;
-    this.hzLabels(labels, width, height);
+    this.hertzLabels(labels, width, height);
   }
 
   /** The names of the reference circles (100, 500, 1k, 5k, 10k) in the screen's HTML (HyperText Markup Language) over the canvas (WebGL has no text). */
-  private hzEls: HTMLElement[] = [];
+  private hertzElements: HTMLElement[] = [];
   /** Moves the names to their circles. Why: draw calls it each frame; only a moved name is written. */
-  private hzLabels(labels: [number, number, string][], width: number, height: number): void {
-    const host = this.cv.parentElement;
+  private hertzLabels(labels: [number, number, string][], width: number, height: number): void {
+    const host = this.canvas.parentElement;
     if (!host) return;
-    while (this.hzEls.length < GRID_HERTZ.length) {
+    while (this.hertzElements.length < GRID_HERTZ.length) {
       const labelElement = document.createElement('span');
       labelElement.className = 'viz-sphere-hz';
       host.append(labelElement);
-      this.hzEls.push(labelElement);
+      this.hertzElements.push(labelElement);
     }
-    this.hzEls.forEach((labelElement, labelIndex) => {
+    this.hertzElements.forEach((labelElement, labelIndex) => {
       const placed = labels.find((candidate) => candidate[2] === GRID_HERTZ[labelIndex][1]);
       const css = placed ? `left:${((placed[0] / width) * 100).toFixed(1)}%;top:${((placed[1] / height) * 100).toFixed(1)}%` : 'display:none';
       if (labelElement.getAttribute('style') !== css) labelElement.setAttribute('style', css);

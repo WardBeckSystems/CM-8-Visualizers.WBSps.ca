@@ -447,7 +447,7 @@ The keys are put away. The bottom screw of a module shows them, and hides them a
 | CM-9 | DEPTH | NOISY, WIDE, FLUX or TONAL |
 | CM-8, CM-9 | SPEED | how far back the points go: ×4 2.5 s, ×2 5 s, FULL 10 s, 1/2 20 s, 1/4 40 s, 1/360 five minutes |
 | CM-9, CM-10 | Drag | turns the cube or the ball |
-| CM-10 | Floor and ceiling (on CM-6 WATERFALL's dB scale) | moments below the floor are not drawn and light no face; moments above the ceiling are cyan with a ring; this browser remembers the two lines. A moved line is named at the top left of CM-10, and a double click on CM-10 puts both back. CM-10 reads levels up to −6 dBFS, so a higher ceiling marks nothing here. A steady tone reads the same on both modules; noise reads about 5 dB higher on CM-10, so it needs a higher floor |
+| CM-10 | Floor and ceiling (on CM-6 WATERFALL's dB scale) | moments below the floor are not drawn and light no face; moments above the ceiling are cyan with a ring; this browser remembers the two lines. A moved line is named at the top left of CM-10, and a double click on CM-10 puts both back. CM-10 reads each level that CM-6 shows, so a ceiling at any place marks the louder moments. A steady tone reads the same on both modules; noise reads about 5 dB higher on CM-10, so it needs a higher floor |
 | CM-11, CM-12, CM-121 | (none) | |
 
 ## Ins and outs
@@ -468,7 +468,7 @@ The modules use no Tap API. They read the blocks that the XTM meters (`XtmAudioE
 ### Face
 
 <details>
-<summary>47 exports</summary>
+<summary>52 exports</summary>
 
 | Export | File | What it is |
 |---|---|---|
@@ -486,6 +486,11 @@ The modules use no Tap API. They read the blocks that the XTM meters (`XtmAudioE
 | `const tonalPull` | [web/analysis.ts](web/analysis.ts) | How hard a moment's loudest note pulls, 0 … 1: how far its share of the twelve stands over an even share. |
 | `const PITCHES` | [web/analysis.ts](web/analysis.ts) | The names of the 12 pitch classes, from C. |
 | `const FIELDS` | [web/analysis.ts](web/analysis.ts) | The short name of each field (on a key or an axis) and its meaning (in its tooltip). |
+| `const BAND_FLOOR_DECIBELS` | [web/band-level.ts](web/band-level.ts) | The decibel range of a band (0 … 1 over −96 … −12 decibels). |
+| `const bandLevel` | [web/band-level.ts](web/band-level.ts) | Gives the level of a band, 0 … 1, from its decibels. |
+| `const fullScaleDecibels` | [web/band-level.ts](web/band-level.ts) | Gives the level of the loudest band on the scale of CM-6, in dBFS, with no limit at the top of the bands' scale. |
+| `const fieldOfSavedName` | [web/band-level.ts](web/band-level.ts) | Gives the field that a saved name means (the name itself when it did not change). |
+| `const savedNameOfField` | [web/band-level.ts](web/band-level.ts) | Gives the name that the browser keeps for a field. |
 | `const DEPTH_FIELDS` | [web/cloud.ts](web/cloud.ts) | The fields of the DEPTH keys. |
 | `const cloudFace` | [web/cloud.ts](web/cloud.ts) | Gives the face of CM-9 3D CLOUD (docs/MODULE-CONTRACT.md): its screen and keys. |
 | `class Cloud` | [web/cloud.ts](web/cloud.ts) | Draws CM-9 and handles its keys and its drag. |
@@ -560,10 +565,10 @@ npm install && npx vite
 ## Reuse it
 
 <!-- made:reuse -->
-- **As a face**: the XTM mounts this repo as `Visualizers.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/views/data-stream-view.ts`):
+- **As a face**: the XTM mounts this repo as `SUB MODULE - Visualizers.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/views/data-stream-view.ts`):
 
   ```ts
-  import { mountVisualizers } from '../../Visualizers.WBSps.ca/web';
+  const load = () => import('../../SUB MODULE - Visualizers.WBSps.ca/web');
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->

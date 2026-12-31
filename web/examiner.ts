@@ -70,7 +70,7 @@ export class Examiner {
     context.beginPath();
     for (let spoke = 0; spoke < SPOKES && !quiet; spoke++) {
       // Spoke k: slice k from the write head. The oldest is at 3 o'clock, and the ring goes clockwise to the newest.
-      const from = (live.secAt + spoke * samplesPerSpoke) % ringLength;
+      const from = (live.secondAt + spoke * samplesPerSpoke) % ringLength;
       let highest = 0, lowest = 0;
       for (let sampleIndex = 0; sampleIndex < samplesPerSpoke; sampleIndex++) { const sample = secondRing[(from + sampleIndex) % ringLength]; if (sample > highest) highest = sample; if (sample < lowest) lowest = sample; }
       const angle = (spoke / SPOKES) * 2 * Math.PI, cosineAngle = Math.cos(angle), sineAngle = Math.sin(angle);
