@@ -34,9 +34,9 @@ const decibelText = (amplitude: number) => (amplitude > 0 ? (20 * Math.log10(amp
 
 /** Gives the faces of CM-12 EXAMINER (docs/MODULE-CONTRACT.md) and of its readings, CM-121. Why: index.ts puts them in the rack. */
 export const examinerFace = (): string =>
-  module({ model: 'CM-12', does: 'EXAMINER', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': 'examiner' },
+  module({ model: 'CM-12', does: 'EXAMINER', className: 'viz-mod', attributes: { 'data-rack-units': 2, 'data-viz-mod': 'examiner' },
     body: screenHtml('examiner') })
-  + module({ model: 'CM-121', does: 'READINGS', cls: 'viz-mod', attrs: { 'data-viz-mod': 'examiner-readings' },
+  + module({ model: 'CM-121', does: 'READINGS', className: 'viz-mod', attributes: { 'data-viz-mod': 'examiner-readings' },
     body: `<div class="viz-readings">${ROWS.map((row) =>
       `<div class="viz-reading" title="${row.title}"><b>${row.label}</b><div data-viz-row="${row.id}">${dotName('', SCREEN_COLUMNS)}</div></div>`).join('')}</div>` });
 

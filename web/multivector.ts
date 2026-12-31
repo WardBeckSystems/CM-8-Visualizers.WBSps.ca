@@ -17,7 +17,7 @@ const SHOW = 72;
 
 /** Gives the face of CM-11 5D VECTORS (docs/MODULE-CONTRACT.md): its screen. Why: index.ts puts it in the rack. */
 export const multiVectorFace = (): string =>
-  module({ model: 'CM-11', does: '5D VECTORS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '5d' }, body: screenHtml('5d') });
+  module({ model: 'CM-11', does: '5D VECTORS', className: 'viz-mod', attributes: { 'data-rack-units': 2, 'data-viz-mod': '5d' }, body: screenHtml('5d') });
 
 /** Draws CM-11 on its canvas. Why: one object for the module. */
 export class MultiVector {

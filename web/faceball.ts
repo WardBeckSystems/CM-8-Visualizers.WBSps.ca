@@ -124,7 +124,7 @@ const ONSET_HOLD = 0.2;
 
 /** Gives the face of CM-10 4D FACE BALL (docs/MODULE-CONTRACT.md): its screen. Why: index.ts and SCANALYZERS put it in their racks. */
 export const faceBallFace = (): string =>
-  module({ model: 'CM-10', does: '4D FACE BALL', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': '4d' }, body: screenHtml('4d') });
+  module({ model: 'CM-10', does: '4D FACE BALL', className: 'viz-mod', attributes: { 'data-rack-units': 3, 'data-viz-mod': '4d' }, body: screenHtml('4d') });
 
 /** Draws CM-10 on its canvas while it shows. Why: one object for each face ball on the page. */
 export class FaceBall {

@@ -32,7 +32,7 @@
  * The face keeps the choices (not HOLD). Used by: index.ts.
  */
 import { live, BANDS, MOMENTS_PER_SECOND, LOWEST_FREQUENCY, HIGHEST_FREQUENCY, LONG, SPHERE_SLOWS as SLOWS, SECOND_MILLISECONDS, slowLabel, theme, screen, screenSize, screenHtml, NOTE_COLOURS, TONAL_COLOUR_THRESHOLD, tonalPull, type Ink, type Moment } from './analysis';
-import { GlBatch, Tris } from '../../src/views/xtm/lib/gl-batch';
+import { GlBatch, Triangles } from '../../src/views/xtm/lib/gl-batch';
 import { module } from '../../src/modules/wbs-module';
 
 /** The meridians in one turn at FULL (6.7 s); × 2 at 1/2 (13 s), × 4 at 1/4 (27 s). */
@@ -111,23 +111,23 @@ const colour = (stops: Stops, level: number): string => {
 
 /** Gives the face of CM-13 SPHERE (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
 export const sphereFace = (): string =>
-  module({ model: 'CM-13', does: 'SPHERE', cls: 'viz-mod', attrs: { 'data-rack-units': 3, 'data-viz-mod': 'sphere' }, body: screenHtml('sphere'),
+  module({ model: 'CM-13', does: 'SPHERE', className: 'viz-mod', attributes: { 'data-rack-units': 3, 'data-viz-mod': 'sphere' }, body: screenHtml('sphere'),
     groups: [
-      { title: 'SHOW', cols: 6, keys: [
-        { label: 'HOLD', title: 'Freeze the picture (it keeps turning) to look all round it; again to go live', attrs: { 'data-viz-sphere': 'hold' } },
-        { label: 'DOTS', title: 'Each band a point', attrs: { 'data-viz-sphere': 'show:dots' } },
-        { label: 'LINES', title: 'Connect the dots: each moment\u2019s bands joined into a line', attrs: { 'data-viz-sphere': 'show:lines' } },
-        { label: 'FACES', title: 'The surface between the moments filled, coloured by how loud', attrs: { 'data-viz-sphere': 'show:faces' } },
-        { label: 'CLEAR', title: 'Blank the sphere; it fills again from now', attrs: { 'data-viz-sphere': 'clear' } },
-        { label: 'POP', title: 'POP OUT: the sphere in a window of its own (Esc there closes it)', attrs: { 'data-viz-sphere': 'pop' } },
+      { title: 'SHOW', columns: 6, keys: [
+        { label: 'HOLD', title: 'Freeze the picture (it keeps turning) to look all round it; again to go live', attributes: { 'data-viz-sphere': 'hold' } },
+        { label: 'DOTS', title: 'Each band a point', attributes: { 'data-viz-sphere': 'show:dots' } },
+        { label: 'LINES', title: 'Connect the dots: each moment\u2019s bands joined into a line', attributes: { 'data-viz-sphere': 'show:lines' } },
+        { label: 'FACES', title: 'The surface between the moments filled, coloured by how loud', attributes: { 'data-viz-sphere': 'show:faces' } },
+        { label: 'CLEAR', title: 'Blank the sphere; it fills again from now', attributes: { 'data-viz-sphere': 'clear' } },
+        { label: 'POP', title: 'POP OUT: the sphere in a window of its own (Esc there closes it)', attributes: { 'data-viz-sphere': 'pop' } },
       ] },
-      { title: 'TREBLE', cols: 2, keys: [
-        { label: 'N', title: 'The treble at the north pole, the bass at the south', attrs: { 'data-viz-sphere': 'treble:n' } },
-        { label: 'S', title: 'The treble at the south pole, the bass at the north', attrs: { 'data-viz-sphere': 'treble:s' } },
+      { title: 'TREBLE', columns: 2, keys: [
+        { label: 'N', title: 'The treble at the north pole, the bass at the south', attributes: { 'data-viz-sphere': 'treble:n' } },
+        { label: 'S', title: 'The treble at the south pole, the bass at the north', attributes: { 'data-viz-sphere': 'treble:s' } },
       ] },
-      { title: 'HEAT', cols: HEATS.length, keys: HEATS.map((heatScale) => ({ label: heatScale.label, title: heatScale.title, attrs: { 'data-viz-sphere': `heat:${heatScale.id}` } })) },
-      { title: 'EXAG', cols: EXAGS.length, keys: EXAGS.map((exaggeration) => ({ label: `\u00d7${exaggeration}`, title: `How far a full-scale band stands out: \u00d7${exaggeration}`, attrs: { 'data-viz-sphere': `exag:${exaggeration}` } })) },
-      { title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((slowFactor) => ({ label: slowLabel(slowFactor), title: slowTitle(slowFactor), attrs: { 'data-viz-sphere': `slow:${slowFactor}` } })) },
+      { title: 'HEAT', columns: HEATS.length, keys: HEATS.map((heatScale) => ({ label: heatScale.label, title: heatScale.title, attributes: { 'data-viz-sphere': `heat:${heatScale.id}` } })) },
+      { title: 'EXAG', columns: EXAGS.length, keys: EXAGS.map((exaggeration) => ({ label: `\u00d7${exaggeration}`, title: `How far a full-scale band stands out: \u00d7${exaggeration}`, attributes: { 'data-viz-sphere': `exag:${exaggeration}` } })) },
+      { title: 'SPEED', columns: SLOWS.length, keys: SLOWS.map((slowFactor) => ({ label: slowLabel(slowFactor), title: slowTitle(slowFactor), attributes: { 'data-viz-sphere': `slow:${slowFactor}` } })) },
     ] });
 
 /** Draws CM-13 and handles its keys and drags. Why: one object for the module. */
@@ -176,7 +176,7 @@ export class Sphere {
    */
   private gl: GlBatch | null | undefined;
   /** The triangles of one batch (kept from frame to frame). */
-  private tris = new Tris();
+  private tris = new Triangles();
   /**
    * A 2D canvas of its own, stacked under the WebGL one, made at the first loss of the WebGL context.
    * Why: a canvas with a WebGL context cannot also give a 2D one, and a lost context draws nothing until the GPU

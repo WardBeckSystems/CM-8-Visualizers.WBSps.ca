@@ -19,11 +19,11 @@ const KEY = 'xtm.viz.2d';
 
 /** Gives the face of CM-8 2D GRAPHS (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
 export const graphsFace = (): string =>
-  module({ model: 'CM-8', does: '2D GRAPHS', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '2d' },
+  module({ model: 'CM-8', does: '2D GRAPHS', className: 'viz-mod', attributes: { 'data-rack-units': 2, 'data-viz-mod': '2d' },
     body: screenHtml('2d'),
     groups: [
-      { title: 'ACROSS', cols: 4, keys: ACROSS_FIELDS.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attrs: { 'data-viz-x': field } })) },
-      { title: 'UP', cols: 4, keys: UP_FIELDS.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attrs: { 'data-viz-y': field } })) },
+      { title: 'ACROSS', columns: 4, keys: ACROSS_FIELDS.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attributes: { 'data-viz-x': field } })) },
+      { title: 'UP', columns: 4, keys: UP_FIELDS.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attributes: { 'data-viz-y': field } })) },
       speedGroup(),
     ] });
 

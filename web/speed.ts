@@ -22,5 +22,5 @@ export const slowLabel = (slowFactor: number) => (slowFactor < 1 ? `\u00d7${1 / 
 /** Gives, in words, how far back a scatter at the speed `slow` goes. Why: the tooltips say it. */
 export const spanWords = (slow: number) => (slow === LONG ? 'five minutes, a point a second' : `${Math.round(10 * slow * 10) / 10} s`);
 /** Gives the SPEED key group of a scatter (CM-8, CM-9), with `data-viz-slow` on each key. Why: the faces put it in their groups. */
-export const speedGroup = () => ({ title: 'SPEED', cols: SLOWS.length, keys: SLOWS.map((slowFactor) => ({ label: slowLabel(slowFactor),
-  title: slowFactor === LONG ? 'Long term: a point a second (its mean), the last five minutes' : `The last ${spanWords(slowFactor)}`, attrs: { 'data-viz-slow': String(slowFactor) } as Record<string, string> })) });
+export const speedGroup = () => ({ title: 'SPEED', columns: SLOWS.length, keys: SLOWS.map((slowFactor) => ({ label: slowLabel(slowFactor),
+  title: slowFactor === LONG ? 'Long term: a point a second (its mean), the last five minutes' : `The last ${spanWords(slowFactor)}`, attributes: { 'data-viz-slow': String(slowFactor) } as Record<string, string> })) });

@@ -24,9 +24,9 @@ const CORNERS = Array.from({ length: 8 }, (_, cornerIndex) => [cornerIndex & 1 ?
 
 /** Gives the face of CM-9 3D CLOUD (docs/MODULE-CONTRACT.md): its screen and keys. Why: index.ts puts it in the rack. */
 export const cloudFace = (): string =>
-  module({ model: 'CM-9', does: '3D CLOUD', cls: 'viz-mod', attrs: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
+  module({ model: 'CM-9', does: '3D CLOUD', className: 'viz-mod', attributes: { 'data-rack-units': 2, 'data-viz-mod': '3d' }, body: screenHtml('3d'),
     groups: ([['x', 'ACROSS', ACROSS_FIELDS], ['y', 'UP', UP_FIELDS], ['z', 'DEPTH', DEPTH_FIELDS]] as const).map(([axis, title, fields]) =>
-      ({ title: title as string, cols: 4, keys: fields.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attrs: { 'data-viz-3d': `${axis}:${field}` } as Record<string, string> })) })).concat(speedGroup()) });
+      ({ title: title as string, columns: 4, keys: fields.map((field) => ({ label: FIELDS[field].label, title: FIELDS[field].title, attributes: { 'data-viz-3d': `${axis}:${field}` } as Record<string, string> })) })).concat(speedGroup()) });
 
 /** Draws CM-9 and handles its keys and its drag. Why: one object for the module. */
 export class Cloud {
