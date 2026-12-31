@@ -10,6 +10,7 @@
 import { live, theme, screen, projectPoint, orbit, FIELDS, screenHtml, span, spanWords, speedGroup, SLOWS, type Field } from './analysis';
 import { ACROSS_FIELDS, UP_FIELDS } from './graphs';
 import { module } from '../../src/modules/wbs-module';
+import { fieldOfSavedName, savedNameOfField } from './band-level';
 
 export { ACROSS_FIELDS, UP_FIELDS };
 /** The fields of the DEPTH keys. Why: the third axis has its own list. */
@@ -30,60 +31,61 @@ export const cloudFace = (): string =>
 
 /** Draws CM-9 and handles its keys and its drag. Why: one object for the module. */
 export class Cloud {
-  private o;
+  private cameraOrbit;
   private last = 0;
   private slow = 1;
   private ax: Record<'x' | 'y' | 'z', Field> = { x: 'bright', y: 'level', z: 'noisy' };
 
   /** Reads the saved picks, connects the keys and the drag, and registers the draw. Why: mountVisualizers makes it once. */
-  constructor(private mod: HTMLElement, private cv: HTMLCanvasElement) {
-    this.o = orbit(cv);
+  constructor(private moduleElement: HTMLElement, private canvas: HTMLCanvasElement) {
+    this.cameraOrbit = orbit(canvas);
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-      if (ACROSS_FIELDS.includes(saved.x)) this.ax.x = saved.x;
-      if (UP_FIELDS.includes(saved.y)) this.ax.y = saved.y;
-      if (DEPTH_FIELDS.includes(saved.z)) this.ax.z = saved.z;
+      const savedAcross = fieldOfSavedName(saved.x), savedUp = fieldOfSavedName(saved.y), savedDepth = fieldOfSavedName(saved.z);
+      if (ACROSS_FIELDS.includes(savedAcross)) this.ax.x = savedAcross;
+      if (UP_FIELDS.includes(savedUp)) this.ax.y = savedUp;
+      if (DEPTH_FIELDS.includes(savedDepth)) this.ax.z = savedDepth;
       if (SLOWS.includes(saved.slow)) this.slow = saved.slow;
     } catch {}
-    mod.addEventListener('click', (clickEvent) => {
+    moduleElement.addEventListener('click', (clickEvent) => {
       const keyElement = (clickEvent.target as HTMLElement).closest<HTMLElement>('[data-viz-3d], [data-viz-slow]');
       if (!keyElement) return;
       if (keyElement.dataset.vizSlow) this.slow = Number(keyElement.dataset.vizSlow);
       else { const [axis, field] = keyElement.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field]; this.ax[axis] = field; }
-      try { localStorage.setItem(KEY, JSON.stringify({ ...this.ax, slow: this.slow })); } catch {}
+      try { localStorage.setItem(KEY, JSON.stringify({ x: savedNameOfField(this.ax.x), y: savedNameOfField(this.ax.y), z: savedNameOfField(this.ax.z), slow: this.slow })); } catch {}
       this.keys();
     });
     this.keys();
-    live.watch(cv, (now) => this.draw(now));
+    live.watch(canvas, (now) => this.draw(now));
   }
 
   /** Lights the picked keys and writes the canvas tooltip. Why: after each pick. */
   private keys(): void {
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-slow]').forEach((keyElement) => {
+    this.moduleElement.querySelectorAll<HTMLElement>('[data-viz-slow]').forEach((keyElement) => {
       const on = Number(keyElement.dataset.vizSlow) === this.slow;
       keyElement.classList.toggle('active', on);
       keyElement.setAttribute('aria-pressed', String(on));
     });
-    this.mod.querySelectorAll<HTMLElement>('[data-viz-3d]').forEach((keyElement) => {
+    this.moduleElement.querySelectorAll<HTMLElement>('[data-viz-3d]').forEach((keyElement) => {
       const [axis, field] = keyElement.getAttribute('data-viz-3d')!.split(':') as ['x' | 'y' | 'z', Field];
       const on = this.ax[axis] === field;
       keyElement.classList.toggle('active', on);
       keyElement.setAttribute('aria-pressed', String(on));
     });
     const { x: acrossField, y: upField, z: depthField } = this.ax;
-    this.cv.title = `The last ${spanWords(this.slow)} as a cloud, a point a moment: across, ${FIELDS[acrossField].title}; up, ${FIELDS[upField].title}; in depth, ${FIELDS[depthField].title}. Drag to turn it`;
+    this.canvas.title = `The last ${spanWords(this.slow)} as a cloud, a point a moment: across, ${FIELDS[acrossField].title}; up, ${FIELDS[upField].title}; in depth, ${FIELDS[depthField].title}. Drag to turn it`;
   }
 
   /** Draws the cube, the axis labels and the points, the far points first. Why: the analysis loop calls it for each frame. */
   private draw(now: number): void {
-    this.o.tick(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
+    this.cameraOrbit.tick(this.last ? Math.min(0.1, (now - this.last) / 1000) : 0);
     this.last = now;
-    const colours = theme(this.cv);
-    const sized = screen(this.cv, colours);
+    const colours = theme(this.canvas);
+    const sized = screen(this.canvas, colours);
     if (!sized) return;
     const { g: context, w: width, h: height } = sized;
     const cubeScale = Math.min(width, height) * 0.22, centreHorizontal = width / 2, centreVertical = height / 2;
-    const project = (horizontal: number, vertical: number, depth: number) => projectPoint(horizontal, vertical, depth, this.o.yaw, this.o.pitch, centreHorizontal, centreVertical, cubeScale);
+    const project = (horizontal: number, vertical: number, depth: number) => projectPoint(horizontal, vertical, depth, this.cameraOrbit.yaw, this.cameraOrbit.pitch, centreHorizontal, centreVertical, cubeScale);
     context.strokeStyle = colours.grid; context.lineWidth = 1;
     context.beginPath();
     for (const [fromCorner, toCorner] of EDGES) { const fromPoint = project(...(CORNERS[fromCorner] as [number, number, number])), toPoint = project(...(CORNERS[toCorner] as [number, number, number])); context.moveTo(fromPoint[0], fromPoint[1]); context.lineTo(toPoint[0], toPoint[1]); }

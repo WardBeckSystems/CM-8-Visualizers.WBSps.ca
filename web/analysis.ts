@@ -10,10 +10,12 @@
  * - noisy: the spectral flatness (0 a tone, 1 noise).
  * - flux: how much the spectrum changed since the last moment.
  * - wide: side over mid (0 mono, 1 all side).
- * - `zcr`: the zero crossing rate, for each sample (0 … 0.5, × 2).
+ * - zeroCrossingRate: the zero crossing rate, for each sample (0 … 0.5, × 2). Its key says ZCR (zero crossing rate).
  * - peaky: the kurtosis of the samples, logarithmic (0 smooth … 1 spiky).
- * - `pc` / clarity: the loudest pitch class (0 = C) and its share of the 12 (how clearly tonal).
+ * - pitchClass / clarity: the loudest pitch class (0 = C) and its share of the 12 (how clearly tonal).
  * - bands: 96 logarithmically spaced band levels, 30 hertz … 16 kilohertz, 0 … 1 over −96 … −12 decibels (the spectrum).
+ * - loudest: the level of the loudest band in dBFS (decibels relative to full scale: a full-scale sine is 0, as on CM-6 WATERFALL), with no
+ *   limit at the top of the bands' scale; −Infinity when each band is at the bottom.
  *
  * Why: one analysis feeds all six modules, so the FFT (Fast Fourier Transform) runs once. It is lazy (XTM docs/DESIGN.md §6): the tap, the
  * FFT and the frame loop run only while a visualizer is on the screen. One loop analyses once, then draws each
@@ -23,6 +25,7 @@ import { audio } from '../../src/audio/audio-engine';
 import { onShown, isShown, ShownFrames } from '../../src/modules/visible-loop';
 import { fft } from './fft';
 import { LONG } from './speed';
+import { BAND_FLOOR_DECIBELS, BAND_CEILING_DECIBELS, bandLevel, fullScaleDecibels } from './band-level';
 
 // These items moved to their own files. The faces import them from here.
 export { fft } from './fft';
@@ -58,19 +61,18 @@ export const RECENT = MOMENTS_PER_SECOND * 10;
 const CATCH_UP = MOMENTS_PER_SECOND * 10;
 /** The range of the bands, in hertz. Why: the spectrum shows 30 hertz … 16 kilohertz. */
 export const LOWEST_FREQUENCY = 30, HIGHEST_FREQUENCY = 16000;
-/** The decibel range of a band (0 … 1 over −96 … −12 decibels). Why: the bands are normalized into 0 … 1. */
-const DECIBEL_FLOOR = -96, DECIBEL_CEILING = -12;
 
 /**
  * One moment of the input (see the file comment for the fields).
  *
- * `t` is the time in milliseconds (performance.now). live is false when no audio came in the last 300 milliseconds.
+ * `time` is the time in milliseconds (performance.now). live is false when no audio came in the last 300 milliseconds.
  */
 export interface Moment {
-  t: number;
-  level: number; bright: number; noisy: number; flux: number; wide: number; zcr: number; peaky: number;
-  pc: number; clarity: number;
+  time: number;
+  level: number; bright: number; noisy: number; flux: number; wide: number; zeroCrossingRate: number; peaky: number;
+  pitchClass: number; clarity: number;
   bands: Float32Array;
+  loudest: number;
   live: boolean;
 }
 
@@ -98,11 +100,11 @@ type Draw = (now: number) => void;
  */
 class Live {
   /** The last BASS_FRAME_LENGTH samples of left and right. `second` holds the last second of left plus right for the Examiner's ring. */
-  readonly l = new Float32Array(BASS_FRAME_LENGTH);
-  readonly r = new Float32Array(BASS_FRAME_LENGTH);
+  readonly left = new Float32Array(BASS_FRAME_LENGTH);
+  readonly right = new Float32Array(BASS_FRAME_LENGTH);
   at = 0;
   readonly second = new Float32Array(48000);
-  secAt = 0;
+  secondAt = 0;
   rate = 48000;
   /** The last block as it came (the Examiner shows its bytes). */
   block: Float32Array = new Float32Array(0);
@@ -121,17 +123,17 @@ class Live {
   readonly seconds: Moment[] = [];
   filling: Moment | null = null;
   private folded = -Infinity;
-  private foldN = 0;
+  private foldCount = 0;
   private foldDue = 0;
   private foldAsked = false;
   private last = 0;
-  private re = new Float32Array(FRAME_LENGTH);
-  private im = new Float32Array(FRAME_LENGTH);
-  private hann = Float32Array.from({ length: FRAME_LENGTH }, (_, sampleIndex) => 0.5 - 0.5 * Math.cos((2 * Math.PI * sampleIndex) / (FRAME_LENGTH - 1)));
-  private prev = new Float32Array(FRAME_LENGTH / 2);
-  private bre = new Float32Array(BASS_FRAME_LENGTH);
-  private bim = new Float32Array(BASS_FRAME_LENGTH);
-  private bhann = Float32Array.from({ length: BASS_FRAME_LENGTH }, (_, sampleIndex) => 0.5 - 0.5 * Math.cos((2 * Math.PI * sampleIndex) / (BASS_FRAME_LENGTH - 1)));
+  private real = new Float32Array(FRAME_LENGTH);
+  private imaginary = new Float32Array(FRAME_LENGTH);
+  private hannWindow = Float32Array.from({ length: FRAME_LENGTH }, (_, sampleIndex) => 0.5 - 0.5 * Math.cos((2 * Math.PI * sampleIndex) / (FRAME_LENGTH - 1)));
+  private previousMagnitudes = new Float32Array(FRAME_LENGTH / 2);
+  private bassReal = new Float32Array(BASS_FRAME_LENGTH);
+  private bassImaginary = new Float32Array(BASS_FRAME_LENGTH);
+  private bassHannWindow = Float32Array.from({ length: BASS_FRAME_LENGTH }, (_, sampleIndex) => 0.5 - 0.5 * Math.cos((2 * Math.PI * sampleIndex) / (BASS_FRAME_LENGTH - 1)));
   /** For each band: its first bin in the bass FFT, or -1 (the band uses the main FFT). */
   private bassEdges: Int32Array | null = null;
   private edges: Int32Array | null = null;
@@ -155,13 +157,13 @@ class Live {
   /** Copies one block into the rings. Why: the engine's block tap calls it for each block. */
   private push(left: Float32Array, right: Float32Array, rate: number): void {
     this.rate = rate;
-    let at = this.at, secondAt = this.secAt;
+    let at = this.at, secondAt = this.secondAt;
     const secondRing = this.second, ringLength = Math.min(secondRing.length, rate);
     for (let sampleIndex = 0; sampleIndex < left.length; sampleIndex++) {
-      this.l[at] = left[sampleIndex]; this.r[at] = right[sampleIndex]; at = (at + 1) & (BASS_FRAME_LENGTH - 1);
+      this.left[at] = left[sampleIndex]; this.right[at] = right[sampleIndex]; at = (at + 1) & (BASS_FRAME_LENGTH - 1);
       secondRing[secondAt] = 0.5 * (left[sampleIndex] + right[sampleIndex]); secondAt = (secondAt + 1) % ringLength;
     }
-    this.at = at; this.secAt = secondAt;
+    this.at = at; this.secondAt = secondAt;
     this.block = left;
     this.blocks++;
     this.pushedAt = performance.now();
@@ -185,26 +187,27 @@ class Live {
   private fold(now: number): void {
     const all = this.moments;
     let momentIndex = all.length - 1;
-    while (momentIndex >= 0 && all[momentIndex].t > this.folded) momentIndex--;
+    while (momentIndex >= 0 && all[momentIndex].time > this.folded) momentIndex--;
     for (momentIndex++; momentIndex < all.length; momentIndex++) {
       const moment = all[momentIndex];
-      this.folded = moment.t;
+      this.folded = moment.time;
       let second = this.filling;
-      if (second && moment.t - second.t >= SECOND_MILLISECONDS) { this.seconds.push(second); second = this.filling = null; }
-      if (!second) { this.filling = { ...moment, bands: new Float32Array(moment.bands) }; this.foldN = 1; continue; }
-      const foldCount = ++this.foldN, secondBands = second.bands;
+      if (second && moment.time - second.time >= SECOND_MILLISECONDS) { this.seconds.push(second); second = this.filling = null; }
+      if (!second) { this.filling = { ...moment, bands: new Float32Array(moment.bands) }; this.foldCount = 1; continue; }
+      const foldCount = ++this.foldCount, secondBands = second.bands;
       for (let band = 0; band < BANDS; band++) if (moment.bands[band] > secondBands[band]) secondBands[band] = moment.bands[band];
+      if (moment.loudest > second.loudest) second.loudest = moment.loudest;
       for (const field of SCALARS) second[field] += (moment[field] - second[field]) / foldCount;
-      if (moment.live && !second.live) { second.live = true; second.pc = moment.pc; }
+      if (moment.live && !second.live) { second.live = true; second.pitchClass = moment.pitchClass; }
     }
     let old = 0;
-    while (old < this.seconds.length && now - this.seconds[old].t > LONG_KEEP_MILLISECONDS) old++;
+    while (old < this.seconds.length && now - this.seconds[old].time > LONG_KEEP_MILLISECONDS) old++;
     if (old) this.seconds.splice(0, old);
   }
 
   /** Analyses the newest FRAME_LENGTH samples into one moment (the FFTs, the bands and the fields). Why: frame calls it MOMENTS_PER_SECOND times each second. */
   private moment(now: number): void {
-    const { re: real, im: imaginary, hann: hannWindow, l: left, r: right } = this;
+    const { real, imaginary, hannWindow, left, right } = this;
     const live = now - this.pushedAt < 300;
     let sumSquares = 0, midPower = 0, sidePower = 0, zeroCrossings = 0, secondMoment = 0, fourthMoment = 0;
     let previousSample = 0;
@@ -233,8 +236,8 @@ class Live {
       const power = real[bin] * real[bin] + imaginary[bin] * imaginary[bin];
       const magnitude = Math.sqrt(power);
       powerSum += power; weightedFrequency += power * bin * binHertz; logSum += Math.log(power + 1e-20);
-      const rise = magnitude - this.prev[bin]; if (rise > 0) flux += rise;
-      this.prev[bin] = magnitude;
+      const rise = magnitude - this.previousMagnitudes[bin]; if (rise > 0) flux += rise;
+      this.previousMagnitudes[bin] = magnitude;
       const frequency = bin * binHertz;
       if (frequency >= 55 && frequency <= 5000) chroma[((Math.round(12 * Math.log2(frequency / 440)) % 12) + 12 + 9) % 12] += power;
     }
@@ -243,22 +246,27 @@ class Live {
       const frequency = LOWEST_FREQUENCY * Math.pow(HIGHEST_FREQUENCY / LOWEST_FREQUENCY, band / BANDS);
       return frequency < BASS_TOP_HERTZ ? Math.max(1, Math.round(frequency / (this.rate / BASS_FRAME_LENGTH))) : -1;
     });
-    const { bre: bassReal, bim: bassImaginary, bhann: bassHannWindow } = this;
+    const { bassReal, bassImaginary, bassHannWindow } = this;
     for (let sampleIndex = 0; sampleIndex < BASS_FRAME_LENGTH; sampleIndex++) { const ringIndex = (this.at + sampleIndex) & (BASS_FRAME_LENGTH - 1); bassReal[sampleIndex] = live ? 0.5 * (left[ringIndex] + right[ringIndex]) * bassHannWindow[sampleIndex] : 0; bassImaginary[sampleIndex] = 0; }
     fft(bassReal, bassImaginary);
     const bassPowerScale = 4 / (BASS_FRAME_LENGTH * BASS_FRAME_LENGTH);
     const bands = new Float32Array(BANDS);
+    let loudestBandDecibels = -Infinity;
     const edges = this.edges;
     for (let band = 0; band < BANDS; band++) {
       if (bassEdges[band] >= 0 && bassEdges[band + 1] >= 0) {
         let power = 0;
         for (let bin = bassEdges[band]; bin <= Math.max(bassEdges[band], bassEdges[band + 1] - 1); bin++) power = Math.max(power, bassReal[bin] * bassReal[bin] + bassImaginary[bin] * bassImaginary[bin]);
-        bands[band] = clamp01((10 * Math.log10(power * bassPowerScale + 1e-20) - DECIBEL_FLOOR) / (DECIBEL_CEILING - DECIBEL_FLOOR));
+        const bassBandDecibels = 10 * Math.log10(power * bassPowerScale + 1e-20);
+        bands[band] = bandLevel(bassBandDecibels);
+        if (bassBandDecibels > loudestBandDecibels) loudestBandDecibels = bassBandDecibels;
         continue;
       }
       let power = 0;
       for (let bin = edges[band]; bin <= Math.max(edges[band], edges[band + 1] - 1); bin++) power = Math.max(power, real[bin] * real[bin] + imaginary[bin] * imaginary[bin]);
-      bands[band] = clamp01((10 * Math.log10(power * powerScale + 1e-20) - DECIBEL_FLOOR) / (DECIBEL_CEILING - DECIBEL_FLOOR));
+      const bandDecibels = 10 * Math.log10(power * powerScale + 1e-20);
+      bands[band] = bandLevel(bandDecibels);
+      if (bandDecibels > loudestBandDecibels) loudestBandDecibels = bandDecibels;
     }
     const centroid = powerSum > 0 ? weightedFrequency / powerSum : 0;
     const flatness = powerSum > 0 ? Math.exp(logSum / (half - 1)) / (powerSum / (half - 1)) : 0;
@@ -267,17 +275,18 @@ class Live {
     const kurtosis = secondMoment > 0 ? (fourthMoment / FRAME_LENGTH) / ((secondMoment / FRAME_LENGTH) ** 2) : 0;
     const rmsDecibels = 10 * Math.log10(meanSquare + 1e-20);
     const newMoment: Moment = {
-      t: now,
+      time: now,
       level: live ? clamp01((rmsDecibels + 60) / 60) : 0,
       bright: live && centroid > 0 ? clamp01(Math.log(centroid / 50) / Math.log(12000 / 50)) : 0,
       noisy: live ? clamp01(flatness) : 0,
       flux: live ? clamp01((flux / half) * 40) : 0,
       wide: live && midPower + sidePower > 0 ? clamp01(sidePower / (midPower + sidePower) * 2) : 0,
-      zcr: live ? clamp01((zeroCrossings / FRAME_LENGTH) * 2) : 0,
+      zeroCrossingRate: live ? clamp01((zeroCrossings / FRAME_LENGTH) * 2) : 0,
       peaky: live && kurtosis > 0 ? clamp01(Math.log10(kurtosis) / 2) : 0,
-      pc: best,
+      pitchClass: best,
       clarity: live && chromaSum > 0 ? chroma[best] / chromaSum : 0,
       bands,
+      loudest: fullScaleDecibels(loudestBandDecibels),
       live,
     };
     this.moments.push(newMoment);
@@ -316,9 +325,9 @@ export const tonalPull = (moment: { clarity: number }): number => Math.min(1, Ma
 export const PITCHES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /** The scalar fields of a moment. Why: the fold takes the mean of each. */
-const SCALARS = ['level', 'bright', 'noisy', 'flux', 'wide', 'zcr', 'peaky', 'clarity'] as const;
+const SCALARS = ['level', 'bright', 'noisy', 'flux', 'wide', 'zeroCrossingRate', 'peaky', 'clarity'] as const;
 /** The name of a scalar field of a moment. Why: the keys pick a field by this name. */
-export type Field = 'level' | 'bright' | 'noisy' | 'flux' | 'wide' | 'zcr' | 'peaky' | 'clarity';
+export type Field = 'level' | 'bright' | 'noisy' | 'flux' | 'wide' | 'zeroCrossingRate' | 'peaky' | 'clarity';
 /** The short name of each field (on a key or an axis) and its meaning (in its tooltip). Why: the keys and the axes of each face use them. */
 export const FIELDS: Record<Field, { label: string; title: string }> = {
   level: { label: 'LOUD', title: 'Loudness: RMS, −60 … 0 dBFS' },
@@ -326,7 +335,7 @@ export const FIELDS: Record<Field, { label: string; title: string }> = {
   noisy: { label: 'NOISY', title: 'Noisiness: spectral flatness, 0 a pure tone, 1 white noise' },
   flux: { label: 'FLUX', title: 'Change: how much the spectrum moved since the moment before' },
   wide: { label: 'WIDE', title: 'Width: side over mid, 0 mono, 1 all side' },
-  zcr: { label: 'ZCR', title: 'Zero crossings a sample: high for hiss and cymbals, low for bass' },
+  zeroCrossingRate: { label: 'ZCR', title: 'Zero crossings a sample: high for hiss and cymbals, low for bass' },
   peaky: { label: 'PEAKY', title: 'Peakiness: the kurtosis of the samples, smooth (0) … spiky transients (1)' },
   clarity: { label: 'TONAL', title: 'Tonality: the loudest pitch class’s share of all twelve' },
 };

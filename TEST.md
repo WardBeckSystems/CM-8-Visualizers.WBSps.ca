@@ -26,7 +26,8 @@ The command uses [test/module-test.json](test/module-test.json). It checks these
 Exit 0: each part passed or was skipped. A failure shows the reason below the summary table. The screenshot is in the
 scratch folder.
 
-| CM-10 floor and ceiling | `test/check-faceball-levels.mjs` draws CM-10 on a recording canvas: the points the floor removes, the ringed points above the ceiling, silence, the sign of a moved line and the double click |
+| CM-10 floor and ceiling | `test/check-faceball-levels.mjs` draws CM-10 on a recording canvas: the points the floor removes, the ringed points above the ceiling (also a ceiling above −6 dBFS), silence, the sign of a moved line and the double click |
+| The loudest level and the saved picks | `test/check-band-level.mjs` runs the real analysis on sines of 0, −3, −20 and −60 dBFS: the loudest level of a moment has no limit at the top of the bands' scale. An ACROSS pick that an older page saved as `zcr` still opens on CM-8 and CM-9, and the browser keeps that name |
 
 `npx tsc --noEmit -p .` in the XTM checks the types.
 
