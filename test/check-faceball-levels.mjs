@@ -48,21 +48,24 @@ const { FaceBall, live, setLevelLine, resetLevelWindow, ABOVE_CEILING_COLOUR } =
   await import(`data:text/javascript;base64,${Buffer.from(output[0].code).toString('base64')}`);
 
 /** The points (filled squares), the rings and the lit faces (filled outlines) of the last draw. */
-let points = [], rings = 0, faces = 0;
+let points = [], rings = 0, faces = 0, words = [];
 const context = new Proxy({
   'fillRect'() { points.push(this.fillStyle); },
   fill() { faces++; },
+  fillText(text) { words.push(text); },
   'strokeRect'() { assert.equal(this.strokeStyle, ABOVE_CEILING_COLOUR); rings++; },
 }, { get: (target, name) => (name in target ? target[name] : () => {}) });
+/** The event listeners of the last face ball, by event name. */
+const listeners = {};
 /** Draws one moment whose loudest band is at `level` (0 … 1 is −96 … −12 decibels). */
 const draw = (level) => {
   const bands = new Float32Array(96);
   bands[40] = level;
   live.moments.splice(0, live.moments.length, { live: true, bands, pc: 4, clarity: 1, bright: 0.5, level: 0.5, noisy: 0 });
   // A new face ball each time, and two frames: a face lights as time goes.
-  new FaceBall({ context });
+  new FaceBall({ context, addEventListener: (name, listener) => { listeners[name] = listener; } });
   live.draw(1000);
-  points = []; rings = 0; faces = 0;
+  points = []; rings = 0; faces = 0; words = [];
   live.draw(1100);
   return { faces, points: points.length, highlighted: points.filter((colour) => colour === ABOVE_CEILING_COLOUR).length, rings };
 };
@@ -78,6 +81,11 @@ assert.deepEqual(draw(at(-44)), shown, 'above the floor');
 setLevelLine('ceiling', -20);
 assert.deepEqual(draw(at(-21)), shown, 'below the ceiling');
 assert.deepEqual(draw(at(-19)), marked, 'above the ceiling');
+const sign = () => words.filter((text) => String(text).includes('dBFS'));
+draw(at(-21));
+assert.deepEqual(sign(), ['FLOOR -45 · CEILING -20 dBFS'], 'moved lines are named on the screen');
+listeners.dblclick();
+assert.deepEqual(draw(1), shown, 'a double click puts the lines back');
+assert.deepEqual(sign(), [], 'no sign at the start values');
 resetLevelWindow();
-assert.deepEqual(draw(1), shown, 'the start values mark nothing');
 console.log('CM-10 floor and ceiling: pass');

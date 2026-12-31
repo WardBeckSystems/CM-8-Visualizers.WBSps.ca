@@ -14,7 +14,7 @@
  */
 import { live, RECENT, theme, screen, projectPoint, orbit, PITCHES, screenHtml, NOTE_COLOURS, TONAL_COLOUR_THRESHOLD, tonalPull } from './analysis';
 import { module } from '../../src/modules/wbs-module';
-import { ABOVE_CEILING_COLOUR, isAboveCeiling, isBelowFloor } from '../../src/modules/level-window';
+import { ABOVE_CEILING_COLOUR, isAboveCeiling, isBelowFloor, levelWindow, resetLevelWindow, SCALE_BOTTOM_DECIBELS, SCALE_TOP_DECIBELS } from '../../src/modules/level-window';
 
 /**
  * The scale of a moment's bands (analysis.ts): 0 … 1 is −96 … −12 decibels, about 6 decibels under the scale of CM-6
@@ -29,6 +29,11 @@ const loudestDecibels = (bands: Float32Array): number => {
   const highest = bands.reduce((loudest, level) => Math.max(loudest, level), 0);
   // Every band at the bottom of its scale (silence too): the level is not known, only that it is under any raised floor.
   return highest > 0 ? BAND_BOTTOM_DECIBELS + highest * BAND_SPAN_DECIBELS + FULL_SCALE_OFFSET_DECIBELS : -Infinity;
+};
+/** Names the lines of the level window that are moved, or gives nothing. Why: a floor set on CM-6 hides points here too. */
+const levelWords = (): string => {
+  const { floor, ceiling } = levelWindow();
+  return [floor > SCALE_BOTTOM_DECIBELS ? `FLOOR ${floor}` : '', ceiling < SCALE_TOP_DECIBELS ? `CEILING ${ceiling}` : ''].filter(Boolean).join(' · ');
 };
 /** A 3D (three-dimensional) vector. */
 type Vector3 = [number, number, number];
@@ -144,7 +149,8 @@ export class FaceBall {
   /** Connects the drag and registers the draw. Why: the rack makes one for each canvas. */
   constructor(private canvas: HTMLCanvasElement) {
     this.cameraOrbit = orbit(canvas);
-    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. The floor of CM-6 hides quiet moments, and a ring marks a moment above its ceiling (CM-10 reads up to −6 dBFS). Drag to turn it';
+    canvas.title = 'The 3D cloud in a ball of 32 faces: each moment pulled to the pentagon of its loudest pitch class (round the circle of fifths), as hard as the sound is tonal; a held note lights its face, which fades when it stops. The floor of CM-6 hides quiet moments, and a ring marks a moment above its ceiling (CM-10 reads up to −6 dBFS). Drag to turn it; double click to clear the floor and the ceiling';
+    canvas.addEventListener('dblclick', () => resetLevelWindow());
     live.watch(canvas, (now) => this.draw(now));
   }
 
@@ -274,5 +280,10 @@ export class FaceBall {
       if (aboveCeiling) { context.strokeStyle = ABOVE_CEILING_COLOUR; context.lineWidth = 1; context.strokeRect(horizontal - size, vertical - size, 2 * size, 2 * size); }
     }
     context.globalAlpha = 1;
+    const moved = levelWords();
+    if (!moved) return;
+    context.fillStyle = colours.ink; context.textAlign = 'left'; context.textBaseline = 'top';
+    context.font = `700 ${Math.round(width / 30)}px ui-monospace, monospace`;
+    context.fillText(`${moved} dBFS`, width / 40, width / 40);
   }
 }
