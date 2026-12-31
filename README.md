@@ -56,6 +56,344 @@ To use them, play sound into the meters and open ANALYZERS ▸ DATA. They change
 To reuse them, take the analysis (`live` in `web/analysis.ts`) for the numbers, or `mountVisualizers` for the modules
 ([the example](docs/example.ts)). Both need the XTM's `src/` (the meter engine and the module shell).
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+- CM-13 Sphere
+- CM-8 2D Graphs
+- CM-9 3D Cloud
+- CM-10 4D Face Ball
+- CM-11 5D Vectors
+- CM-12 Examiner
+- CM-121 Examiner Readings
+
+### CM-13 Sphere
+
+#### What it is for
+
+The CM-13 draws the spectrum over time on a ball that turns. Use it to see which notes and which bands a sound holds, and how they change over several seconds.
+
+#### How it works
+
+The page analyses what the console meters, 24 times each second. Each moment becomes one line from pole to pole with 96 bands, from 30 Hz to 16 kHz. A louder band stands farther out. The red play head writes the newest moment while the ball turns, and the older moments go round behind it. Three quarters of a turn stay on the ball. It works only while it is on the screen.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Sphere screen** | Shows the ball. The circles mark 100, 500, 1k, 5k and 10k Hz, and the red line is now. Drag the ball to turn it, or drag the red line to move it. A double-click puts both back. |
+| 2 | **SPHERE screw** | The bottom screw. Push it to open the keys, and push it again to put them away. |
+| 3 | **HOLD** | Behind the bottom screw. Freezes the picture. The ball still turns, so you can look at all sides. Push again to go live. |
+| 4 | **DOTS, LINES and FACES** | Behind the bottom screw. Select how the bands are drawn: as points, as joined lines, or as a filled surface. It starts at DOTS. |
+| 5 | **CLEAR** | Behind the bottom screw. Empties the ball. It fills again from now. |
+| 6 | **POP OUT** | Behind the bottom screw. Opens the ball in a window of its own. The Escape key closes that window. |
+| 7 | **TREBLE N and S** | Behind the bottom screw. Select the pole of the high notes: north is the top, south is the bottom. It starts at south. |
+| 8 | **HEAT** | Behind the bottom screw. Selects the colours: NOTE (the colour of the strongest note), INK, SUN, FIRE, ICE or GREY. It starts at NOTE. |
+| 9 | **EXAG** | Behind the bottom screw. Selects how far a loud band stands out: ×1, ×2, ×4 or ×8. It starts at ×4. |
+| 10 | **SPEED** | Behind the bottom screw. Selects the speed of the ball: ×4, ×2, FULL, 1/2, 1/4, 1/16, 1/32 or 1/360. FULL is the start and takes 6.7 s for a turn. 1/360 takes six minutes. |
+
+#### How to look at the notes of a song
+
+1. Hold the key of INPUT 1 to open the list of inputs.
+2. Pick the source that you want to see.
+3. Push the SPHERE screw to open the keys.
+4. Push NOTE at HEAT.
+5. Watch the colours behind the red line.
+
+**Result:** Each moment has the colour of its strongest note. A moment without a clear note has no note colour.
+
+#### How to stop the picture and look round it
+
+1. Wait until the sound that you want to see is on the ball.
+2. Push the SPHERE screw to open the keys.
+3. Push HOLD.
+4. Drag the ball to see the other side.
+5. Push HOLD again to go live.
+
+**Result:** The picture stays while you look, and then the ball writes new sound again.
+
+#### How to watch a long programme
+
+1. Push the SPHERE screw to open the keys.
+2. Push 1/360 at SPEED.
+3. Push CLEAR to start with an empty ball.
+4. Leave the module on the screen for some minutes.
+
+**Result:** Each degree of the ball is one second and keeps the loudest level of that second.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The screen stays empty or shows NO INPUT. | No input of the console is selected, or the source is silent. | Hold the key of INPUT 1, pick a source and make sure that it plays. |
+| The ball turns, but no new sound comes on it. | HOLD is lit. | Push the SPHERE screw, then push HOLD. |
+| The last part of a turn stays dark at 1/360. | The module keeps five minutes, and a turn takes six. | This is normal. Use 1/32 for a shorter turn. |
+
+#### Good to know
+
+- The browser remembers your keys, but not HOLD.
+
+### CM-8 2D Graphs
+
+#### What it is for
+
+The CM-8 plots two qualities of the sound against each other. Use it to compare sounds: a voice, a cymbal and a hum each make a cloud in a different place.
+
+#### How it works
+
+The page analyses what the console meters 24 times each second. Each moment becomes one point. One quality puts it across, a second one puts it up. The points stay for the time that you set at SPEED. A red trail joins the newest 24 points.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **2D screen** | Shows the points. The red trail is the last second; at 1/360 it is the last 24 seconds. |
+| 2 | **2D GRAPHS screw** | The bottom screw. Push it to open the keys, and push it again to put them away. |
+| 3 | **ACROSS** | Behind the bottom screw. Selects the quality from left to right. BRIGHT is the centre of the spectrum, 50 Hz to 12 kHz. NOISY goes from a tone to noise. WIDE goes from mono to all side. ZCR counts zero crossings. It starts at BRIGHT. |
+| 4 | **UP** | Behind the bottom screw. Selects the quality from bottom to top. LOUD is the level, −60 to 0 dBFS. FLUX is the change. PEAKY shows short peaks. TONAL shows one strong note. It starts at LOUD. |
+| 5 | **SPEED** | Behind the bottom screw. Selects how long the points stay: ×4 is 2.5 s, ×2 is 5 s, FULL is 10 s, 1/2 is 20 s and 1/4 is 40 s. 1/360 is five minutes, one point each second. It starts at FULL. |
+
+#### How to compare two microphones
+
+1. Hold the key of INPUT 1 and pick the first microphone.
+2. Hold the key of INPUT 2 and pick the second microphone.
+3. Push the key of INPUT 1, let a person speak, and look at the cloud.
+4. Push the key of INPUT 2 and let the same person speak.
+
+**Result:** A cloud more to the right is a brighter sound. A higher cloud is a louder sound.
+
+#### How to find hiss in a feed
+
+1. Push the 2D GRAPHS screw to open the keys.
+2. Push NOISY at ACROSS.
+3. Push LOUD at UP.
+4. Look at the points in the pauses of the speech.
+
+**Result:** Points low and far to the right show quiet noise in the pauses.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The screen stays empty or shows NO INPUT. | No input of the console is selected, or the source is silent. | Hold the key of INPUT 1, pick a source and make sure that it plays. |
+| All points stand on the left edge with WIDE at ACROSS. | The source is mono, so it has no side signal. | This is correct for a mono source. Select BRIGHT or NOISY. |
+| New points come only once a second. | SPEED is at 1/360. | Push the 2D GRAPHS screw, then push FULL. |
+
+#### Good to know
+
+- The browser remembers your keys.
+
+### CM-9 3D Cloud
+
+#### What it is for
+
+The CM-9 shows three qualities of the sound at the same time, as a cloud in space. Use it when two sounds lie on each other in the CM-8 and you need a third direction.
+
+#### How it works
+
+Each point is one of the 24 moments that the page analyses each second. You select what puts it across, up and in depth. The cloud turns slowly by itself, so that you see the depth. The newest moment is red.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **3D screen** | Shows the cloud. Drag it to turn it. When you let go, it turns by itself again. |
+| 2 | **3D CLOUD screw** | The bottom screw. Push it to open the keys, and push it again to put them away. |
+| 3 | **ACROSS** | Behind the bottom screw. Selects BRIGHT, NOISY, WIDE or ZCR for left to right. It starts at BRIGHT. |
+| 4 | **UP** | Behind the bottom screw. Selects LOUD, FLUX, PEAKY or TONAL for bottom to top. It starts at LOUD. |
+| 5 | **DEPTH** | Behind the bottom screw. Selects NOISY, WIDE, FLUX or TONAL for front to back. It starts at NOISY. |
+| 6 | **SPEED** | Behind the bottom screw. Selects how long the points stay: 2.5, 5, 10, 20 or 40 s, or five minutes at 1/360. It starts at FULL, which is 10 s. |
+
+#### How to separate speech from music
+
+1. Hold the key of INPUT 1 to open the list of inputs.
+2. Pick the source that you want to see.
+3. Push the 3D CLOUD screw to open the keys.
+4. Push TONAL at DEPTH.
+5. Drag the cloud until you see its depth from the side.
+
+**Result:** Moments with one strong note go to one end of the depth, and moments without one go to the other end.
+
+#### How to see the stereo width of a mix
+
+1. Select the mix as the input.
+2. Push the 3D CLOUD screw to open the keys.
+3. Push WIDE at DEPTH.
+4. Push 1/4 at SPEED to keep 40 s.
+
+**Result:** Mono moments make a flat layer. Wide moments leave that layer.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The screen stays empty or shows NO INPUT. | No input of the console is selected, or the source is silent. | Hold the key of INPUT 1, pick a source and make sure that it plays. |
+| The cloud is one flat sheet. | The quality at DEPTH does not change, such as WIDE with a mono source. | Push the 3D CLOUD screw and select another key at DEPTH. |
+| The cloud turns away from the side that you want. | It turns by itself when you let it go. | Hold the cloud with the pointer while you look. |
+
+#### Good to know
+
+- The browser remembers your keys. The words of the qualities have the same meaning as on the CM-8.
+
+### CM-10 4D Face Ball
+
+#### What it is for
+
+The CM-10 shows which notes a sound holds, as a ball with a lit face for each note. Use it to see the harmony of music without a score.
+
+#### How it works
+
+The ball has 32 faces. Twelve of them are the twelve notes, in the order of the circle of fifths. Each moment of the last 10 s is a point that goes toward its strongest note, and farther when the sound is more tonal. Noise stays in the middle. A held note lights its face in about 1.5 s, and the face fades 2 s after the note. The paths show the jumps from note to note.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **4D screen** | Shows the ball, the points, the lit faces and the paths. Drag it to turn it. A double-click puts the floor and the ceiling of the CM-6 back. A note at the top left names a line that is moved. |
+
+#### How to follow the chords of a song
+
+1. Hold the key of INPUT 1 to open the list of inputs.
+2. Pick the source that you want to see.
+3. Watch which faces light.
+4. Look at the paths between the lit faces.
+
+**Result:** Notes of a common chord light faces that are near each other. The paths show how the song moves.
+
+#### How to hide the quiet sounds
+
+1. Open the SCANALYZERS bucket and find the CM-6.
+2. Drag its Floor line up.
+3. Go back to the CM-10.
+4. Double-click the 4D screen when you want all points again.
+
+**Result:** Points below the floor are not drawn. Points above the ceiling are cyan with a ring.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The screen stays empty or shows NO INPUT. | No input of the console is selected, or the source is silent. | Hold the key of INPUT 1, pick a source and make sure that it plays. |
+| Sound plays, but no points show. | The Floor line of the CM-6 is above the level of the sound. | Double-click the 4D screen to put both lines back. |
+| All points stay in the middle and no face lights. | The sound is noise or speech without a clear note. | Play a sound that holds a note. |
+
+### CM-11 5D Vectors
+
+#### What it is for
+
+The CM-11 shows five qualities of the sound on five upright axes. Use it to see at a glance whether a sound is steady or changes.
+
+#### How it works
+
+The axes are LOUD, BRIGHT, NOISY, FLUX and WIDE. The page analyses the metered sound 24 times each second. Each moment is one line that crosses all five axes at its values. The lines of the last 3 s stay, and the newest is red.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **5D screen** | Shows the five axes and the lines. LOUD is the level, BRIGHT the centre of the spectrum, NOISY tone to noise, FLUX the change, WIDE mono to side. |
+
+#### How to see if a tone or a hum is steady
+
+1. Hold the key of INPUT 1 to open the list of inputs.
+2. Pick the source that you want to see.
+3. Look at the lines on the 5D screen for 3 s.
+4. Compare the axis FLUX with the other axes.
+
+**Result:** Lines that lie together show a steady sound. Lines that spread show a sound that changes.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The screen stays empty or shows NO INPUT. | No input of the console is selected, or the source is silent. | Hold the key of INPUT 1, pick a source and make sure that it plays. |
+| The lines are always at the bottom of WIDE. | The source is mono. | This is correct for a mono source. Select a stereo source to see its width. |
+
+### CM-12 Examiner
+
+#### What it is for
+
+The CM-12 shows the peaks of the last second as a ring. Use it to see short clicks, gaps and an uneven waveform that a needle does not show.
+
+#### How it works
+
+The ring starts at 3 o'clock with the oldest sound and goes clockwise to the newest. Each of its spokes shows the highest and the lowest sample of its slice of time, outward and inward. The red line is the write head. The ring becomes empty when no sound comes for 300 ms.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **Examiner screen** | Shows the ring of the last second. Long spokes are loud moments, and short spokes are quiet ones. |
+
+#### How to look for a gap or a click
+
+1. Hold the key of INPUT 1 to open the list of inputs.
+2. Pick the source that you want to see.
+3. Play a steady tone.
+4. Look at the ring for a spoke that is much shorter or longer than the others.
+
+**Result:** A steady tone gives an even ring. A gap makes a notch, and a click makes a spike.
+
+#### How to see an uneven waveform
+
+1. Select a voice as the input.
+2. Compare the spokes that go out with the spokes that go in.
+
+**Result:** When one direction is always longer, the waveform is not symmetrical.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| The ring is empty. | No sound came for 300 ms, or no input is selected. | Hold the key of INPUT 1, pick a source and play it. |
+
+#### Good to know
+
+- CM-121 Examiner Readings, beside it, shows the numbers of the same sound.
+
+### CM-121 Examiner Readings
+
+#### What it is for
+
+The CM-121 shows the numbers of the block of sound that the console meters now. Use it to check the format, the headroom and a DC offset of a source.
+
+#### How it works
+
+The page reads the newest block of samples and calculates seven values from it. The screens change at most ten times each second. With no input they are empty, and FMT shows NO INPUT.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **FMT** | Shows the sample rate, the number of samples in the block and the format. |
+| 2 | **PEAK** | Shows the loudest sample of the block in dBFS. |
+| 3 | **RMS** | Shows the average power of the block (root mean square) in dBFS. |
+| 4 | **CREST** | Shows PEAK minus RMS in dB. A sine has 3 dB, and drums have much more. |
+| 5 | **DC** | Shows the mean of the block. A value that stays away from zero is a DC offset. |
+| 6 | **CLIP** | Counts the samples of the block that are at full scale or over it. |
+| 7 | **HEX** | Shows the first sample as it lies in memory: a 32-bit number, with its lowest byte first. |
+
+#### How to check a source before a recording
+
+1. Hold the key of INPUT 1 to open the list of inputs.
+2. Pick the source that you want to see.
+3. Read FMT and make sure that the sample rate is correct.
+4. Play the loudest part and read PEAK.
+5. Watch CLIP during that part.
+6. Stop the sound at the source and read DC.
+
+**Result:** PEAK stays below 0 dBFS, CLIP stays at zero, and DC is near zero.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| FMT shows NO INPUT. | No input of the console gives sound blocks. | Hold the key of INPUT 1 and pick a source. |
+| CLIP counts samples, but the level looks low now. | CLIP counts only the present block, and short peaks pass quickly. | Watch PEAK in the loud parts and turn the source down. |
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->
