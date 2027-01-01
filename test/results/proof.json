@@ -6,84 +6,84 @@
    "unit": "api",
    "status": "skipped",
    "why": "--no-api",
-   "date": "2026-12-31T04:34:59Z",
-   "fingerprint": "3657d3c029b0b694d80f1539a0f850b90e61f25b59d807159b961601d2886c7c",
-   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
-   "moduleCommit": "e39112642cd7b639883471102f5fd649a879ab1a",
+   "date": "2026-12-31T23:21:15Z",
+   "fingerprint": "2389ac8b5daa419706524ae1f18f352ba24c3496e744dbc967c0bb46f27d53a1",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "d04d84417b5d2113d34a58497aa2f1ce1444dd54",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "10d756156ab7"
+   "dependencies": "fc7a86d6640d"
   },
   "checks": {
    "format": 1,
    "unit": "checks",
    "status": "pass",
-   "why": "1 ran",
-   "date": "2026-12-31T04:34:59Z",
-   "fingerprint": "3657d3c029b0b694d80f1539a0f850b90e61f25b59d807159b961601d2886c7c",
-   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
-   "moduleCommit": "e39112642cd7b639883471102f5fd649a879ab1a",
+   "why": "2 ran",
+   "date": "2026-12-31T23:38:46Z",
+   "fingerprint": "2389ac8b5daa419706524ae1f18f352ba24c3496e744dbc967c0bb46f27d53a1",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "d04d84417b5d2113d34a58497aa2f1ce1444dd54",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "10d756156ab7"
+   "dependencies": "fc7a86d6640d"
   },
   "golden": {
    "format": 1,
    "unit": "golden",
    "status": "pass",
    "why": "3 view(s) as stored",
-   "date": "2026-12-31T04:34:59Z",
-   "fingerprint": "3657d3c029b0b694d80f1539a0f850b90e61f25b59d807159b961601d2886c7c",
-   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
-   "moduleCommit": "e39112642cd7b639883471102f5fd649a879ab1a",
+   "date": "2026-12-31T23:38:46Z",
+   "fingerprint": "2389ac8b5daa419706524ae1f18f352ba24c3496e744dbc967c0bb46f27d53a1",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "d04d84417b5d2113d34a58497aa2f1ce1444dd54",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "10d756156ab7"
+   "dependencies": "fc7a86d6640d"
   },
   "links": {
    "format": 1,
    "unit": "links",
    "status": "pass",
    "why": "4 pages (built-in check: relative paths; no anchors, no outside hosts)",
-   "date": "2026-12-31T04:34:59Z",
-   "fingerprint": "3657d3c029b0b694d80f1539a0f850b90e61f25b59d807159b961601d2886c7c",
-   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
-   "moduleCommit": "e39112642cd7b639883471102f5fd649a879ab1a",
+   "date": "2026-12-31T23:38:46Z",
+   "fingerprint": "2389ac8b5daa419706524ae1f18f352ba24c3496e744dbc967c0bb46f27d53a1",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "d04d84417b5d2113d34a58497aa2f1ce1444dd54",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "10d756156ab7"
+   "dependencies": "fc7a86d6640d"
   },
   "rust": {
    "format": 1,
    "unit": "rust",
    "status": "skipped",
-   "why": "no rust/",
-   "date": "2026-12-31T04:34:59Z",
-   "fingerprint": "3657d3c029b0b694d80f1539a0f850b90e61f25b59d807159b961601d2886c7c",
-   "shellCommit": "b9ffeea9005bfe1d02e7f50dd8909aeb028a77d7",
-   "moduleCommit": "e39112642cd7b639883471102f5fd649a879ab1a",
+   "why": "--no-rust",
+   "date": "2026-12-31T23:21:15Z",
+   "fingerprint": "2389ac8b5daa419706524ae1f18f352ba24c3496e744dbc967c0bb46f27d53a1",
+   "shellCommit": "882f8b48904169ebe51fdf0a8711e92c3fc41209",
+   "moduleCommit": "d04d84417b5d2113d34a58497aa2f1ce1444dd54",
    "tools": {
     "node": "24.11",
     "chrome": "159",
     "vite": "8.3.8"
    },
-   "dependencies": "10d756156ab7"
+   "dependencies": "fc7a86d6640d"
   }
  },
  "sets": {
-  "10d756156ab7": [
+  "fc7a86d6640d": [
    "SUB MODULE - Visualizers.WBSps.ca/.github/workflows/links.yml",
    "SUB MODULE - Visualizers.WBSps.ca/LICENSE",
    "SUB MODULE - Visualizers.WBSps.ca/NOTICE",
@@ -98,10 +98,12 @@
    "SUB MODULE - Visualizers.WBSps.ca/docs/front-cm-9.png",
    "SUB MODULE - Visualizers.WBSps.ca/docs/front.png",
    "SUB MODULE - Visualizers.WBSps.ca/docs/pcb.png",
+   "SUB MODULE - Visualizers.WBSps.ca/manual.json",
    "SUB MODULE - Visualizers.WBSps.ca/midi/README.md",
    "SUB MODULE - Visualizers.WBSps.ca/midi/profile.json",
    "SUB MODULE - Visualizers.WBSps.ca/module-interface.json",
    "SUB MODULE - Visualizers.WBSps.ca/module.json",
+   "SUB MODULE - Visualizers.WBSps.ca/test/check-band-level.mjs",
    "SUB MODULE - Visualizers.WBSps.ca/test/check-faceball-levels.mjs",
    "SUB MODULE - Visualizers.WBSps.ca/test/golden/data-2.json",
    "SUB MODULE - Visualizers.WBSps.ca/test/golden/data-3.json",
@@ -109,6 +111,7 @@
    "SUB MODULE - Visualizers.WBSps.ca/test/module-test.json",
    "SUB MODULE - Visualizers.WBSps.ca/test/run.mjs",
    "SUB MODULE - Visualizers.WBSps.ca/web/analysis.ts",
+   "SUB MODULE - Visualizers.WBSps.ca/web/band-level.ts",
    "SUB MODULE - Visualizers.WBSps.ca/web/cloud.ts",
    "SUB MODULE - Visualizers.WBSps.ca/web/examiner.ts",
    "SUB MODULE - Visualizers.WBSps.ca/web/faceball.ts",
